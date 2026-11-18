@@ -35,7 +35,7 @@ func resume_game() -> void:
 ## 切換至目標 Room 場景路徑，例如：
 ## GameManager.change_room("res://src/levels/chapters/ch01/room_entrance.tscn")
 func change_room(scene_path: String) -> void:
-	var from_room := get_tree().current_scene.name if get_tree().current_scene else ""
+	var from_room: String = str(get_tree().current_scene.name) if get_tree().current_scene else ""
 	EventBus.room_exit_started.emit(from_room)
 	# 使用 call_deferred 確保不在 physics frame 中途切換
 	get_tree().call_deferred("change_scene_to_file", scene_path)

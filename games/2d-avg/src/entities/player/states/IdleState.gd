@@ -4,6 +4,14 @@ extends State
 func enter() -> void:
 	pass # 日後播放 idle 動畫
 
-func physics_update(_delta: float) -> void:
-	if Input.get_axis("move_left", "move_right") != 0.0:
+func physics_update(delta: float) -> void:
+	var player := state_machine.get_parent() as Player
+	if not player:
+		return
+
+	player.simulate_platform_motion(delta)
+
+	if not player.is_on_floor():
+		state_machine.transition_to("air")
+	elif player.has_move_input():
 		state_machine.transition_to("walk")

@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://tests/exploration_movement_smoke.gd" id="1_test"]
+[ext_resource type="PackedScene" path="res://src/levels/prototypes/exploration_slice/ExplorationSlice.tscn" id="2_slice"]
+
+[node name="ExplorationMovementSmoke" type="Node"]
+script = ExtResource("1_test")
+
+[node name="ExplorationSlice" parent="." instance=ExtResource("2_slice")]

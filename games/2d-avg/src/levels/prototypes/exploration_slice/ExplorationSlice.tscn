@@ -1,0 +1,122 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/levels/prototypes/exploration_slice/ExplorationSlice.gd" id="1_slice"]
+[ext_resource type="PackedScene" path="res://src/entities/player/Player.tscn" id="2_player"]
+
+[ext_resource type="Script" path="res://src/components/environment/GroundSurface.gd" id="3_ground_surface"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
+size = Vector2(2400, 160)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_platform_a"]
+size = Vector2(340, 36)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_platform_b"]
+size = Vector2(280, 36)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_platform_c"]
+size = Vector2(400, 36)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_wall"]
+size = Vector2(60, 280)
+
+[node name="ExplorationSlice" type="Node2D"]
+script = ExtResource("1_slice")
+
+[node name="Background" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(0, 0, 2400, 0, 2400, 1080, 0, 1080)
+color = Color(0.321569, 0.513726, 0.560784, 1)
+
+[node name="FarTown" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(0, 560, 260, 410, 480, 560, 760, 360, 1030, 560, 1320, 430, 1580, 560, 1900, 330, 2190, 560, 2400, 450, 2400, 940, 0, 940)
+color = Color(0.247059, 0.376471, 0.431373, 1)
+
+[node name="Ground" type="StaticBody2D" parent="."]
+position = Vector2(1200, 1020)
+
+[node name="Visual" type="Node2D" parent="Ground"]
+position = Vector2(-1200, -80)
+script = ExtResource("3_ground_surface")
+width = 2400.0
+body_height = 160.0
+detail_seed = 7
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Ground"]
+shape = SubResource("RectangleShape2D_ground")
+
+[node name="PlatformA" type="StaticBody2D" parent="."]
+position = Vector2(620, 820)
+
+[node name="Visual" type="Node2D" parent="PlatformA"]
+position = Vector2(-170, -18)
+script = ExtResource("3_ground_surface")
+width = 340.0
+body_height = 36.0
+detail_seed = 11
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformA"]
+shape = SubResource("RectangleShape2D_platform_a")
+
+[node name="PlatformB" type="StaticBody2D" parent="."]
+position = Vector2(1030, 700)
+
+[node name="Visual" type="Node2D" parent="PlatformB"]
+position = Vector2(-140, -18)
+script = ExtResource("3_ground_surface")
+width = 280.0
+body_height = 36.0
+detail_seed = 17
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformB"]
+shape = SubResource("RectangleShape2D_platform_b")
+
+[node name="PlatformC" type="StaticBody2D" parent="."]
+position = Vector2(1510, 800)
+
+[node name="Visual" type="Node2D" parent="PlatformC"]
+position = Vector2(-200, -18)
+script = ExtResource("3_ground_surface")
+width = 400.0
+body_height = 36.0
+detail_seed = 23
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformC"]
+shape = SubResource("RectangleShape2D_platform_c")
+
+[node name="Wall" type="StaticBody2D" parent="."]
+position = Vector2(1960, 800)
+
+[node name="Visual" type="Polygon2D" parent="Wall"]
+polygon = PackedVector2Array(-30, -140, 30, -140, 30, 140, -30, 140)
+color = Color(0.623529, 0.352941, 0.321569, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Wall"]
+shape = SubResource("RectangleShape2D_wall")
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+position = Vector2(180, 880)
+
+[node name="DeveloperOverlay" type="CanvasLayer" parent="."]
+
+[node name="Panel" type="ColorRect" parent="DeveloperOverlay"]
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 520.0
+offset_bottom = 118.0
+color = Color(0.0431373, 0.0588235, 0.0784314, 0.82)
+
+[node name="Label" type="Label" parent="DeveloperOverlay/Panel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_top = 12.0
+offset_right = -18.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.941176, 0.921569, 0.839216, 1)
+theme_override_font_sizes/font_size = 22
+text = "P1 MOVEMENT TEST\nA / D or ← / →  Move   Shift  Run   Space  Jump"
+vertical_alignment = 1
