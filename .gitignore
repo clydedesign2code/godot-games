@@ -32,3 +32,6 @@ games/*/export_presets.cfg
 
 # IDE
 .cursor/
+
+# Driflow is maintained in its own private GitHub repository.
+/games/Driflow/
