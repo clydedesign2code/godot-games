@@ -18,11 +18,17 @@
 godot-games/
 ├── .agents/          ← ai-agent-skills submodule（跨工具共用規則）
 ├── games/            ← 各遊戲獨立子目錄，每個子目錄都是完整 Godot 專案
-│   ├── 2d-avg/         ← 2D 像素解謎冒險（原 _Godot_2D_AVG）
+│   ├── 2d-avg/         ← 2D 像素探索解謎冒險（Animal Well 式，原 _Godot_2D_AVG）
+│   ├── Driflow/        ← 2.5D 橫向探索冒險，3D 外觀（獨立私有 repo，本 repo 忽略）
 │   ├── udemy-frogger/  ← Udemy 課程：Frogger 複製版（已完成）
 │   └── udemy-metroid/  ← Udemy 課程：Metroid-like（起始包，待實作）
 └── shared/           ← 預留跨遊戲共用資源
 ```
+
+**並行主線（2026-11-22 起）**：`2d-avg` 與 `Driflow` 是兩個**不同的遊戲**，同時並行開發，不是二選一，也不是同一款的兩個版本。
+- `games/2d-avg/`：2D 平面、類 *Animal Well* 的探索解謎冒險（本 repo 內）
+- `games/Driflow/`：2.5D 橫向探索冒險，3D 外觀（2D 物理與碰撞，低模 3D 呈現；獨立私有 repo，規則見其 `AGENTS.md`）
+- 每次任務先確認是哪一款；兩者的程式、素材、規則與決策日誌互不混用。
 
 **原則**：每個 `games/<name>/` 都包含完整 `project.godot`，可被 Godot 編輯器直接開啟，路徑全部為 `res://` 相對路徑，互不干擾。
 
@@ -34,7 +40,8 @@ godot-games/
 
 | 目錄 | 引擎版本 | Addons | 主要語言 | 備注 |
 |------|---------|--------|---------|------|
-| `games/2d-avg/` | Godot 4.6 | Dialogic 2.0、Popochiu 2.1.1 | GDScript | 原創冒險遊戲 |
+| `games/2d-avg/` | Godot 4.6 | Dialogic 2.0、Popochiu 2.1.1 | GDScript | 原創 2D 探索解謎（Animal Well 式），並行主線 |
+| `games/Driflow/` | Godot 4.6.2 | — | GDScript | 原創 2.5D 橫向探索冒險（3D 外觀），獨立私有 repo，並行主線 |
 | `games/udemy-frogger/` | Godot 4 | — | GDScript | Udemy 課程習作，已完成 |
 | `games/udemy-metroid/` | Godot 4 | — | GDScript | Udemy 課程習作，起始包待實作 |
 
@@ -51,12 +58,27 @@ godot-games/
 
 ## 推薦技能組合
 
+- `stylized-diorama-art`（場景／角色美術指導：光色、形體、迭代自審；Claude Code 與 Codex 共用）
+- `character-prop-sop`（人物／物品製作 SOP：參考、規格檔、遊戲姿勢自動量測、使用者閘門）
 - `godot_expert`（Godot 4 架構、GDScript、像素渲染）
 - `self_improving_agent`（自我進化、復盤）
 
 ---
 
 ## 📜 決策與進度日誌
+
+### 2026-11-22 | 2d-avg 與 Driflow 並行開發
+- **決策**：用戶明確：目前有兩款遊戲同時在做——2d-avg（2D 平面、類 *Animal Well*）與 Driflow（2.5D 橫向探索冒險、3D 外觀；用戶原稱「3D 偵探冒險」，依 Driflow 文件更正為此描述），兩者並行，以後不要搞混
+- **取代**：下方 2026-11-18「開發焦點回到 2d-avg」與「開發主線改回 Driflow」兩條二選一的焦點決策；不再暫停任一款
+
+### 2026-11-18 | 開發主線改回 Driflow
+- **決策**：用戶指示「我們改成做 Driflow」；2d-avg 暫停（P2 灰盒成果未 commit，保留在工作區）
+- **注意**：Driflow 是獨立私有 repo（`games/Driflow/`），規則見其 `AGENTS.md`；遊戲內容不提交回本 repo
+
+### 2026-11-18 | 2d-avg P2 空間環路灰盒完成
+- **決策**：用戶指示照 `EXPLORATION_SLICE.md` 做 P2 → 採用草案拓撲（無木板環路：鷹架→屋頂→院子→下跳鐵皮屋後側→內側開門→後巷；排水溝與懸崖留給 P3 木板）與佔位回望地標
+- **啟動場景**：`ExplorationSlice_P2.tscn`；鏡頭邊界改由關卡設定
+- **接續點**：P3 短木板「拿起、搬運、放下」，接到既有 `PlankSlot.set_deployed()` 與 `ShortcutDoor`
 
 ### 2026-11-18 | 開發焦點回到 2d-avg
 - **決策**：用戶確認目前主要專注 `games/2d-avg/`；Driflow 與 udemy 專案暫不主動推進

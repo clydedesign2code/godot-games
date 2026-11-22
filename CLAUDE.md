@@ -29,7 +29,10 @@
 
 | 遊戲 | 路徑 | 技術棧 | 狀態 |
 |------|------|--------|------|
-| 2D AVG（像素解謎冒險）| `games/2d-avg/` | Godot 4 + Dialogic 2.0 | 架構完成，待美術 |
+| 2D AVG（2D 平面探索解謎，類 Animal Well）| `games/2d-avg/` | Godot 4 + Dialogic 2.0 | 並行開發中（P2 灰盒完成，接 P3）|
+| Driflow（2.5D 橫向探索冒險，3D 外觀）| `games/Driflow/`（獨立私有 repo）| Godot 4.6.2 | 並行開發中，規則見其 `AGENTS.md` |
+
+> 兩款是**不同的遊戲、同時並行**，不是二選一；每次任務先確認是哪一款，程式、素材與決策互不混用。
 
 ---
 
@@ -37,5 +40,7 @@
 
 | 任務 | Skill |
 |------|-------|
+| 場景／角色美術指導（光色、形體、迭代自審）| `stylized-diorama-art` |
+| 人物／物品製作 SOP（參考、規格、量測、閘門）| `character-prop-sop` |
 | Godot 遊戲架構 / GDScript | `godot_expert` |
 | 自我進化 / 復盤 | `self_improving_agent` |
