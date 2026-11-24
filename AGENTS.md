@@ -19,6 +19,7 @@ godot-games/
 ├── .agents/          ← ai-agent-skills submodule（跨工具共用規則）
 ├── games/            ← 各遊戲獨立子目錄，每個子目錄都是完整 Godot 專案
 │   ├── 2d-avg/         ← 2D 像素探索解謎冒險（Animal Well 式，原 _Godot_2D_AVG）
+│   ├── couch-town/     ← 多人小鎮機制原型（同屏雙人、像素風，暫定名）
 │   ├── Driflow/        ← 2.5D 橫向探索冒險，3D 外觀（獨立私有 repo，本 repo 忽略）
 │   ├── udemy-frogger/  ← Udemy 課程：Frogger 複製版（已完成）
 │   └── udemy-metroid/  ← Udemy 課程：Metroid-like（起始包，待實作）
@@ -34,6 +35,8 @@ godot-games/
 
 處理 `games/Driflow/` 時，先讀 `games/Driflow/AGENTS.md`，依其中的動作驗收場景執行回歸。
 
+處理 `games/couch-town/` 時，先讀 `games/couch-town/DESIGN.md`（像素規格、操作、切片範圍、未決定事項）。它是獨立的新專案，不是 Driflow 也不是 2d-avg；擴大範圍前先問用戶。
+
 ---
 
 ## 遊戲技術棧
@@ -41,6 +44,7 @@ godot-games/
 | 目錄 | 引擎版本 | Addons | 主要語言 | 備注 |
 |------|---------|--------|---------|------|
 | `games/2d-avg/` | Godot 4.6 | Dialogic 2.0、Popochiu 2.1.1 | GDScript | 原創 2D 探索解謎（Animal Well 式），並行主線 |
+| `games/couch-town/` | Godot 4.6（Compatibility） | — | GDScript | 原創多人小鎮機制原型；同屏雙人；320×180 像素、整數縮放 |
 | `games/Driflow/` | Godot 4.6.2 | — | GDScript | 原創 2.5D 橫向探索冒險（3D 外觀），獨立私有 repo，並行主線 |
 | `games/udemy-frogger/` | Godot 4 | — | GDScript | Udemy 課程習作，已完成 |
 | `games/udemy-metroid/` | Godot 4 | — | GDScript | Udemy 課程習作，起始包待實作 |
@@ -66,6 +70,31 @@ godot-games/
 ---
 
 ## 📜 決策與進度日誌
+
+### 2026-11-24 | couch-town 宗教風格：教堂、宮廟、殭屍／狼人變身
+- **決策（用戶）**：先走宗教風格——一座中型教堂（西方）＋一座傳統宮廟（東方）；玩家可以變身成殭屍或狼人。追問後決定：殭屍＝中式殭屍（清朝官服、跳著走），配宮廟；狼人配教堂；每位玩家一顆變身鍵，人類 → 殭屍 → 狼人 → 人類輪流切換（P1 Q、P2 右 Shift，手把 Y）；街道加長到 1088px，教堂在西端、宮廟在東端，房子保留
+- **同時**：用戶修正人物比例——要有一點脖子、手腳細長一點、上半身長、下半身短但腿不能太短、手也不要太短 → 人類改為 2px 細長四肢＋1px 脖子＋7 列上身；狼人保留 3px 粗四肢
+- **範圍**：教堂、宮廟只有外觀不能進入；變身只改外觀與移動（殭屍跳、狼人快），還沒有剋制工具或玩家互動——要做之前先問用戶
+- **驗收**：冒煙測試 PASS（含變身與地標檢查）；`docs/town_overview.png`、`docs/form_sheet.png`、`docs/church_front.png`、`docs/temple_front.png`
+
+### 2026-11-24 | couch-town 角色改成可擺姿勢的像素人偶
+- **起因**：用戶喜歡美術提升後的版本，但要求「四肢明顯一點」，因為之後可能做比較誇張的動作，身體姿態要看得清楚
+- **決策**：角色從固定字元圖改成 `PlayerPuppet.gd` 關節人偶。頭身比由約 1:1 改為約 1:2，四肢各兩段、各自有輪廓。先做好 wave／cheer／scared／run／point／crouch 等姿勢供檢查，但還沒有接上任何按鍵或玩法（擴大範圍前要問用戶）
+- **追加**：用戶看完姿勢表要求「四肢再大一點」→ 四肢由 2px 加粗為 3px（手、鞋 3×3），腿 7px、手臂 7.5px，角色約 15×23；房子的門加高到 26px、鏡頭上方邊距 32px
+- **驗收**：`tests/PoseSheet.tscn` 姿勢表（`docs/pose_sheet.png`），以及冒煙測試 PASS
+
+### 2026-11-24 | couch-town 美術提升
+- **起因**：用戶看第一版灰盒說「粗糙、不好看、跟 Tobi 差很多」
+- **決策**：用戶選擇保留 Crawl 式大像素（320×180）、白天場景；不改成 Tobi 的 640×360
+- **做法**：依 `stylized-diorama-art` 流程，先診斷再改。改了光的方向與冷紫投影、分階調色盤與色彩分工、程序材質、房子與咖啡廳的正面、店內陳設、有輪廓的角色 sprite、3×5 像素字型。細節與自審方式見 `games/couch-town/DESIGN.md`「美術方向」
+- **注意**：以後給用戶試玩的灰盒，至少要有光影方向、明暗階和可讀的角色，不要只交單色方塊
+
+### 2026-11-24 | 新增多人小鎮原型 `games/couch-town/`
+- **來源**：Notion「機制構想｜多人小鎮｜變身對立與剋制工具」（Notion 索引頁「索引｜我的機制點子」第十節）。用戶說「就當成一種機制吧」，之後可能用進 Driflow 也可能不會，所以另開獨立專案
+- **決策**：用戶選定名稱 `couch-town`（暫定）、放在公開 repo；先做「同屏」（同一台電腦、共用鏡頭），線上連線之後再說
+- **像素規格**：對標 *Crawl*（Powerhoof）的簡單像素風，只學風格不用其素材。320×180、`stretch=viewport`／`aspect=keep`／`scale_mode=integer`、Nearest、2D 像素對齊、16px 格、原創調色盤（`src/core/Palette.gd`；角色與配色見上方「couch-town 美術提升」）。Crawl 查得到的只有「畫面高約 150 px、怪物 5–10 px、sprite 可離格／縮放／旋轉」；英雄尺寸、tile、調色盤查不到
+- **切片 1**：街道＋咖啡廳灰盒；兩人一起進店坐下、各自離開；鏡頭不縮放，用牽制保證同框。驗收：`tests/StreetCafeSmoke.tscn`（真實輸入動作＋每幀同框檢查）
+- **接續點**：先給用戶試玩，再決定下一步（例如一人變身、另一人拿剋制工具）；剋制表、地點、起源事件等延伸都還沒採納
 
 ### 2026-11-22 | 2d-avg 與 Driflow 並行開發
 - **決策**：用戶明確：目前有兩款遊戲同時在做——2d-avg（2D 平面、類 *Animal Well*）與 Driflow（2.5D 橫向探索冒險、3D 外觀；用戶原稱「3D 偵探冒險」，依 Driflow 文件更正為此描述），兩者並行，以後不要搞混

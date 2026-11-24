@@ -1,0 +1,388 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://src/levels/street_cafe/StreetCafe.gd" id="1_level"]
+[ext_resource type="Script" path="res://src/world/Ground.gd" id="2_ground"]
+[ext_resource type="Script" path="res://src/world/Block.gd" id="3_block"]
+[ext_resource type="Script" path="res://src/world/CafeTable.gd" id="4_table"]
+[ext_resource type="Script" path="res://src/world/Seat.gd" id="5_seat"]
+[ext_resource type="Script" path="res://src/world/CafeRoof.gd" id="6_roof"]
+[ext_resource type="PackedScene" path="res://src/entities/player/Player.tscn" id="7_player"]
+[ext_resource type="Script" path="res://src/camera/SharedCamera.gd" id="8_camera"]
+[ext_resource type="Script" path="res://src/ui/ControlsHint.gd" id="9_hint"]
+[ext_resource type="Script" path="res://src/world/CafeFacade.gd" id="10_facade"]
+[ext_resource type="Script" path="res://src/world/Landmark.gd" id="11_landmark"]
+
+[node name="StreetCafe" type="Node2D"]
+script = ExtResource("1_level")
+
+[node name="Ground" type="Node2D" parent="."]
+script = ExtResource("2_ground")
+level_size = Vector2i(1088, 240)
+crosswalk_x = Vector2i(520, 568)
+cafe_floor = Rect2i(472, 44, 144, 88)
+door_mat = Rect2i(528, 132, 32, 12)
+rugs = Array[Rect2i]([Rect2i(490, 84, 60, 18), Rect2i(554, 84, 60, 18)])
+sun_windows = Array[Vector2i]([Vector2i(474, 518), Vector2i(570, 614)])
+manhole_x = 744
+plaza_x = Vector2i(876, 1044)
+
+[node name="World" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="HedgeTop" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(544, 16)
+size = Vector2i(1088, 16)
+face_height = 0
+style = 6
+
+[node name="FenceBottom" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(544, 236)
+size = Vector2i(1088, 12)
+face_height = 0
+style = 8
+
+[node name="HedgeLeft" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(4, 224)
+size = Vector2i(8, 208)
+face_height = 0
+style = 6
+
+[node name="HedgeRight" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(1084, 224)
+size = Vector2i(8, 208)
+face_height = 0
+style = 6
+
+[node name="Church" type="StaticBody2D" parent="World"]
+script = ExtResource("11_landmark")
+position = Vector2(112, 144)
+size = Vector2i(152, 128)
+kind = 0
+
+[node name="Temple" type="StaticBody2D" parent="World"]
+script = ExtResource("11_landmark")
+position = Vector2(960, 144)
+size = Vector2i(168, 120)
+kind = 1
+
+[node name="Censer" type="StaticBody2D" parent="World"]
+script = ExtResource("11_landmark")
+position = Vector2(960, 163)
+size = Vector2i(16, 14)
+kind = 2
+collision_height = 6
+
+[node name="House1" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(352, 144)
+size = Vector2i(160, 104)
+face_height = 44
+style = 1
+variant = 0
+
+[node name="House2" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(736, 144)
+size = Vector2i(160, 104)
+face_height = 44
+style = 1
+variant = 1
+
+[node name="Tree1" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(20, 126)
+size = Vector2i(18, 22)
+face_height = 0
+style = 4
+collision_height = 4
+
+[node name="Tree2" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(206, 128)
+size = Vector2i(18, 22)
+face_height = 0
+style = 4
+collision_height = 4
+
+[node name="Tree3" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(254, 128)
+size = Vector2i(18, 22)
+face_height = 0
+style = 4
+collision_height = 4
+
+[node name="Tree4" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(256, 74)
+size = Vector2i(18, 22)
+face_height = 0
+style = 4
+collision_height = 4
+
+[node name="Tree5" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(448, 122)
+size = Vector2i(18, 22)
+face_height = 0
+style = 4
+collision_height = 4
+
+[node name="Tree6" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(640, 122)
+size = Vector2i(18, 22)
+face_height = 0
+style = 4
+collision_height = 4
+
+[node name="Tree7" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(834, 128)
+size = Vector2i(18, 22)
+face_height = 0
+style = 4
+collision_height = 4
+
+[node name="Tree8" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(832, 74)
+size = Vector2i(18, 22)
+face_height = 0
+style = 4
+collision_height = 4
+
+[node name="Tree9" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(1062, 126)
+size = Vector2i(18, 22)
+face_height = 0
+style = 4
+collision_height = 4
+
+[node name="Lamp1" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(212, 166)
+size = Vector2i(6, 22)
+face_height = 0
+style = 5
+collision_height = 3
+
+[node name="Lamp2" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(400, 166)
+size = Vector2i(6, 22)
+face_height = 0
+style = 5
+collision_height = 3
+
+[node name="Lamp3" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(688, 166)
+size = Vector2i(6, 22)
+face_height = 0
+style = 5
+collision_height = 3
+
+[node name="Lamp4" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(868, 166)
+size = Vector2i(6, 22)
+face_height = 0
+style = 5
+collision_height = 3
+
+[node name="Mailbox" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(664, 158)
+size = Vector2i(6, 12)
+face_height = 0
+style = 11
+collision_height = 3
+
+[node name="Bench" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(704, 221)
+size = Vector2i(24, 7)
+face_height = 0
+style = 9
+
+[node name="BenchChurch" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(150, 221)
+size = Vector2i(24, 7)
+face_height = 0
+style = 9
+
+[node name="PlanterL" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(522, 150)
+size = Vector2i(8, 12)
+face_height = 0
+style = 10
+collision_height = 4
+
+[node name="PlanterR" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(566, 150)
+size = Vector2i(8, 12)
+face_height = 0
+style = 10
+collision_height = 4
+
+[node name="Signboard" type="StaticBody2D" parent="World"]
+script = ExtResource("3_block")
+position = Vector2(590, 155)
+size = Vector2i(8, 10)
+face_height = 0
+style = 12
+collision_height = 3
+
+[node name="Cafe" type="Node2D" parent="World"]
+y_sort_enabled = true
+
+[node name="BehindCafe" type="StaticBody2D" parent="World/Cafe"]
+script = ExtResource("3_block")
+position = Vector2(544, 24)
+size = Vector2i(176, 8)
+face_height = 0
+style = 13
+
+[node name="BackWall" type="StaticBody2D" parent="World/Cafe"]
+script = ExtResource("3_block")
+position = Vector2(544, 48)
+size = Vector2i(160, 24)
+face_height = 20
+style = 7
+
+[node name="LeftWall" type="StaticBody2D" parent="World/Cafe"]
+script = ExtResource("3_block")
+position = Vector2(468, 128)
+size = Vector2i(8, 80)
+face_height = 0
+style = 0
+
+[node name="RightWall" type="StaticBody2D" parent="World/Cafe"]
+script = ExtResource("3_block")
+position = Vector2(620, 128)
+size = Vector2i(8, 80)
+face_height = 0
+style = 0
+
+[node name="FrontWallL" type="StaticBody2D" parent="World/Cafe"]
+script = ExtResource("3_block")
+position = Vector2(496, 144)
+size = Vector2i(64, 16)
+face_height = 12
+style = 0
+
+[node name="FrontWallR" type="StaticBody2D" parent="World/Cafe"]
+script = ExtResource("3_block")
+position = Vector2(592, 144)
+size = Vector2i(64, 16)
+face_height = 12
+style = 0
+
+[node name="Counter" type="StaticBody2D" parent="World/Cafe"]
+script = ExtResource("3_block")
+position = Vector2(508, 62)
+size = Vector2i(56, 14)
+face_height = 6
+style = 3
+
+[node name="PlantBack" type="StaticBody2D" parent="World/Cafe"]
+script = ExtResource("3_block")
+position = Vector2(608, 60)
+size = Vector2i(10, 14)
+face_height = 0
+style = 10
+collision_height = 4
+
+[node name="PlantFront" type="StaticBody2D" parent="World/Cafe"]
+script = ExtResource("3_block")
+position = Vector2(480, 126)
+size = Vector2i(8, 12)
+face_height = 0
+style = 10
+collision_height = 4
+
+[node name="TableA" type="StaticBody2D" parent="World/Cafe"]
+script = ExtResource("4_table")
+position = Vector2(520, 96)
+size = Vector2i(18, 12)
+face_height = 0
+style = 2
+table_id = "A"
+
+[node name="TableB" type="StaticBody2D" parent="World/Cafe"]
+script = ExtResource("4_table")
+position = Vector2(584, 96)
+size = Vector2i(18, 12)
+face_height = 0
+style = 2
+table_id = "B"
+
+[node name="SeatA1" type="Node2D" parent="World/Cafe"]
+script = ExtResource("5_seat")
+position = Vector2(504, 94)
+facing = Vector2(1, 0)
+table_id = "A"
+
+[node name="SeatA2" type="Node2D" parent="World/Cafe"]
+script = ExtResource("5_seat")
+position = Vector2(536, 94)
+facing = Vector2(-1, 0)
+table_id = "A"
+
+[node name="SeatB1" type="Node2D" parent="World/Cafe"]
+script = ExtResource("5_seat")
+position = Vector2(568, 94)
+facing = Vector2(1, 0)
+table_id = "B"
+
+[node name="SeatB2" type="Node2D" parent="World/Cafe"]
+script = ExtResource("5_seat")
+position = Vector2(600, 94)
+facing = Vector2(-1, 0)
+table_id = "B"
+
+[node name="Facade" type="Node2D" parent="World/Cafe"]
+script = ExtResource("10_facade")
+position = Vector2(544, 144)
+height = 38
+
+[node name="Roof" type="Node2D" parent="World/Cafe"]
+script = ExtResource("6_roof")
+position = Vector2(464, 24)
+roof_rect = Rect2(-4, -12, 168, 94)
+interior_rect = Rect2(8, 16, 144, 104)
+base_y = 120.0
+
+[node name="P1" parent="World" instance=ExtResource("7_player")]
+position = Vector2(336, 158)
+player_index = 1
+
+[node name="P2" parent="World" instance=ExtResource("7_player")]
+position = Vector2(360, 158)
+player_index = 2
+
+[node name="SharedCamera" type="Camera2D" parent="."]
+script = ExtResource("8_camera")
+position = Vector2(384, 150)
+bounds = Rect2(0, 0, 1088, 240)
+
+[node name="ControlsHint" type="CanvasLayer" parent="."]
+script = ExtResource("9_hint")
+
+[node name="Bar" type="Control" parent="ControlsHint"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
