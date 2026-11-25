@@ -31,7 +31,7 @@
 |------|------|--------|------|
 | 2D AVG（2D 平面探索解謎，類 Animal Well）| `games/2d-avg/` | Godot 4 + Dialogic 2.0 | 並行開發中（P2 灰盒完成，接 P3）|
 | Driflow（2.5D 橫向探索冒險，3D 外觀）| `games/Driflow/`（獨立私有 repo）| Godot 4.6.2 | 並行開發中，規則見其 `AGENTS.md` |
-| Couch Town（多人小鎮機制原型，同屏雙人，暫定名）| `games/couch-town/` | Godot 4.6（Compatibility），320×180 像素 | 切片 1：街道＋咖啡廳＋教堂＋宮廟，可變身殭屍／狼人；待用戶試玩，見其 `DESIGN.md` |
+| Couch Town（多人小鎮機制原型，同屏雙人，暫定名）| `games/couch-town/` | Godot 4.6（Compatibility），320×180 像素 | 開場選單三種玩法：夜晚回合、一間一間（Crawl 式）、自由小鎮；殭屍／狼人、道士（桃木劍、五張符、宮廟補符）、鎮民感染、憋氣、棺材與墓園、AI 朋友、頭上按鍵提示；待用戶試玩選主線，見其 `DESIGN.md` |
 
 > 2d-avg 與 Driflow 是**不同的遊戲、同時並行**，不是二選一；每次任務先確認是哪一款，程式、素材與決策互不混用。Couch Town 是另一個獨立的機制原型，也不混用。
 

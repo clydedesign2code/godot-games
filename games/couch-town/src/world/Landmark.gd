@@ -5,6 +5,8 @@ extends Block
 ## 地標建築：中型石造教堂（西）、傳統宮廟（東）、宮廟前的香爐。目前只有外觀，不能進去。
 ## 原點在建築底邊中央（跟人行道同一條 y-sort 線）；碰撞、投影沿用 Block。
 ## 光線同全鎮：太陽在左前上方 → 左緣亮、右緣暗、投影往右。
+## 小鎮的提示：有殭屍在外面時，香爐的煙變成又濃又暗的灰綠色；有狼人在外面時，教堂的鐘會擺動、響。
+## 不會直接告訴你它在哪裡，要自己去看。
 
 enum Kind { CHURCH, TEMPLE, CENSER }
 
@@ -12,21 +14,79 @@ enum Kind { CHURCH, TEMPLE, CENSER }
 	set(value):
 		kind = value
 		_redraw_all()
-		set_process(kind == Kind.CENSER)
+		set_process(_animated())
 
 var _smoke_phase := 0
+var _hint := false
+## 香爐：站在這個距離內按互動就能上香。
+var interact_reach := 14.0
+## 模式可以關掉上香（房間模式裡主角一開始就是道士，不讓他在廟裡變回人）。
+var interact_enabled := true
 
 
 func _ready() -> void:
 	super._ready()
-	set_process(kind == Kind.CENSER and not Engine.is_editor_hint())
+	set_process(_animated() and not Engine.is_editor_hint())
+	if kind == Kind.CENSER and not Engine.is_editor_hint():
+		add_to_group("interactables")
+
+
+# ─── 香爐互動：上香變道士（全鎮只能一位）、再上一次變回人 ───
+
+func interact_point() -> Vector2:
+	return global_position + Vector2(0, 9)
+
+
+## 鎮上目前的道士（含正在上香變身中的人）；沒有就回傳 null。
+func current_taoist() -> Player:
+	for node in get_tree().get_nodes_in_group("players"):
+		var p := node as Player
+		if p != null and p.wants_form() == Player.Form.TAOIST:
+			return p
+	return null
+
+
+func can_interact(p: Player) -> bool:
+	if kind != Kind.CENSER or not interact_enabled or p.is_transforming() or p.is_sitting():
+		return false
+	if p.form == Player.Form.TAOIST:
+		return true
+	return p.form == Player.Form.HUMAN and current_taoist() == null
+
+
+func interact(p: Player) -> void:
+	if not can_interact(p):
+		return
+	p.start_ritual(Player.Form.HUMAN if p.form == Player.Form.TAOIST else Player.Form.TAOIST)
+
+
+func _animated() -> bool:
+	return kind == Kind.CENSER or kind == Kind.CHURCH
 
 
 func _process(_delta: float) -> void:
+	var hint := hint_active()
 	var phase := int(Time.get_ticks_msec() / 220) % 6
-	if phase != _smoke_phase:
+	if kind == Kind.CHURCH and not hint and not _hint:
+		return
+	if phase != _smoke_phase or hint != _hint:
 		_smoke_phase = phase
+		_hint = hint
 		queue_redraw()
+
+
+## 這個地標現在有沒有在提示（香爐：殭屍在外面；教堂：狼人在外面）。
+func hint_active() -> bool:
+	if Engine.is_editor_hint() or not is_inside_tree():
+		return false
+	var want := Player.Form.JIANGSHI if kind == Kind.CENSER else Player.Form.WEREWOLF
+	if kind == Kind.TEMPLE:
+		return false
+	for node in get_tree().get_nodes_in_group("players"):
+		var p := node as Player
+		if p != null and not p.away and not p.dead and p.form == want:
+			return true
+	return false
 
 
 func _draw_shadow() -> void:
@@ -94,17 +154,31 @@ func _draw_church() -> void:
 	draw_rect(Rect2(tower.end.x - 2, tower.position.y, 2, tower.size.y), Palette.STONE_DARK)
 	draw_rect(Rect2(tower.position.x - 1, tower.position.y, tower.size.x + 2, 2), Palette.STONE_HL)
 	draw_rect(Rect2(tower.position.x - 1, tower.position.y + 2, tower.size.x + 2, 2), Palette.STONE_DARK)
-	# 鐘樓開口與鐘
-	_arch(Rect2(-8, -88, 16, 20), Palette.INK_SOFT, Palette.STONE_DARK)
-	var bell := Vector2(0, -80)
+	# 鐘樓開口與鐘（放低一點，站在人行道上也看得到鐘在擺）
+	_arch(Rect2(-8, -76, 16, 18), Palette.INK_SOFT, Palette.STONE_DARK)
+	var swing := 0
+	if _hint:
+		swing = [-2, -1, 0, 1, 2, 1][_smoke_phase]
+	var bell := Vector2(swing, -68)
 	draw_rect(Rect2(bell.x - 2, bell.y - 3, 4, 2), Palette.MUSTARD)
 	draw_rect(Rect2(bell.x - 3, bell.y - 1, 6, 3), Palette.MUSTARD)
 	draw_rect(Rect2(bell.x - 4, bell.y + 2, 8, 2), Palette.MUSTARD)
 	draw_rect(Rect2(bell.x + 1, bell.y - 3, 2, 7), Palette.MUSTARD_DARK)
 	draw_rect(Rect2(bell.x - 1, bell.y + 4, 2, 1), Palette.BRONZE_DARK)
-	draw_rect(Rect2(-9, -68, 18, 2), Palette.STONE_HL)
+	draw_rect(Rect2(-9, -58, 18, 2), Palette.STONE_HL)
+	if _hint:
+		# 鐘聲：塔的兩側一圈圈往外的聲波（括號形），左右輪流
+		var side := 1 if _smoke_phase < 3 else -1
+		for k in range(3):
+			var x := side * (21 + k * 4) - (1 if side < 0 else 0)
+			var h := 6 + k * 4
+			var y0 := -68 - h / 2
+			var c := Color(Palette.PAPER, 0.95 - k * 0.25)
+			draw_rect(Rect2(x, y0 + 1, 1, h - 2), c)
+			draw_rect(Rect2(x - side, y0, 1, 1), c)
+			draw_rect(Rect2(x - side, y0 + h - 1, 1, 1), c)
 	# 玫瑰窗
-	var rose := Vector2(0, -50)
+	var rose := Vector2(0, -46)
 	PixelArt.ellipse(self, Rect2(rose.x - 8, rose.y - 8, 16, 16), Palette.STONE_DARK)
 	PixelArt.ellipse(self, Rect2(rose.x - 7, rose.y - 7, 14, 14), Palette.INK_SOFT)
 	var petals := [Palette.CORAL, Palette.GLASS, Palette.MUSTARD, Palette.INDIGO, Palette.CORAL, Palette.GLASS, Palette.MUSTARD, Palette.JADE]
@@ -467,11 +541,25 @@ func _draw_censer() -> void:
 		var sx := -3 + k * 3
 		draw_rect(Rect2(sx, body.position.y - 6, 1, 5), Palette.VERMILION)
 		draw_rect(Rect2(sx, body.position.y - 7, 1, 1), Palette.TILE_LIGHT)
-	# 裊裊輕煙（往上飄、左右擺）
+	# 裊裊輕煙（往上飄、左右擺）；殭屍在外面時變成又濃又暗的灰綠色、飄得更高
+	var smoke := Palette.PAPER
+	var thick := 1
+	var puffs := 4
+	if _hint:
+		smoke = Palette.JADE_DARK.lerp(Palette.INK_SOFT, 0.35)
+		thick = 2
+		puffs = 10
 	for k in range(3):
 		var sx := -3 + k * 3
-		for j in range(4):
+		for j in range(puffs):
 			var phase := (_smoke_phase + j + k * 2) % 6
 			var sway: int = [0, 1, 1, 0, -1, -1][phase]
-			var a := 0.55 - j * 0.12
-			draw_rect(Rect2(sx + sway, body.position.y - 9 - j * 3, 1, 2), Color(Palette.PAPER, a))
+			var a := (0.85 if _hint else 0.55) - j * (0.09 if _hint else 0.12)
+			var w := thick + (j / 4 if _hint else 0)
+			draw_rect(Rect2(sx + sway - (w - 1), body.position.y - 9 - j * 3, w, 2), Color(smoke, maxf(0.15, a)))
+	if _hint:
+		# 煙頂聚成一團暗綠的雲，左右飄
+		var drift: int = [0, 1, 2, 1, 0, -1][_smoke_phase]
+		var top := body.position.y - 9 - puffs * 3
+		PixelArt.ellipse(self, Rect2(-7 + drift, top - 5, 14, 7), Color(Palette.INK_SOFT, 0.55))
+		PixelArt.ellipse(self, Rect2(-5 + drift, top - 4, 10, 5), Color(Palette.JADE_DARK, 0.7))

@@ -1,14 +1,22 @@
 class_name StreetCafe
 extends Node2D
 
-## 灰盒切片 1：一小段街道＋一間咖啡廳，兩人同屏。
+## 灰盒切片 1：一條街（教堂、房子、咖啡廳、宮廟），兩人同屏。
 ## 驗證：兩人能一起走、一起進店坐下、再各自離開；鏡頭永遠同時框住兩人。
+## 單人測試（預設）：P2 由 NpcBrain 控制，鏡頭只跟你。F2 切換單人／雙人，F3 顯示 AI 在做什麼。
 
 signal together_changed(table_id: String, together: bool)
+signal p2_ai_changed(on: bool)
+
+## 開場時 P2 由 AI 控制。
+@export var p2_ai := true
+## F2／F3 由關卡處理；房間模式自己處理 F2，會把這個關掉。
+var allow_mode_keys := true
 
 @onready var world: Node2D = $World
 @onready var camera: SharedCamera = $SharedCamera
 @onready var roof: CafeRoof = $World/Cafe/Roof
+@onready var brain: NpcBrain = $NpcBrain
 
 var _together_table := ""
 
@@ -18,7 +26,97 @@ func _ready() -> void:
 	for p in players():
 		p.sat_down.connect(_on_seat_changed.unbind(1))
 		p.stood_up.connect(_on_seat_changed.unbind(1))
+		register(p)
+	for node in get_tree().get_nodes_in_group("npc_brains"):
+		var b := node as NpcBrain
+		b.setup(self, player(b.npc_index), camera)
+	set_p2_ai(p2_ai)
 	camera.snap_now()
+
+
+## 鎮民（player_index 3 以後，一定由 AI 控制）。
+func townsfolk() -> Array[Player]:
+	var out: Array[Player] = []
+	for p in players():
+		if p.player_index >= 3:
+			out.append(p)
+	return out
+
+
+## 測試用：讓鎮民暫時離場（關掉他們的 AI、躲進屋裡）。
+func set_townsfolk_enabled(on: bool) -> void:
+	for node in get_tree().get_nodes_in_group("npc_brains"):
+		var b := node as NpcBrain
+		if b.role != "townsfolk" or b.npc == null:
+			continue
+		b.active = on
+		if not on:
+			b.release()
+			b.npc.set_away(true)
+		else:
+			b.npc.set_away(false)
+
+
+## 之後才加進來的角色（例如房間模式生出來的殭屍）也要登記，倒下時才會封進棺材。
+func register(p: Player) -> void:
+	if not p.died.is_connected(_on_player_died):
+		p.died.connect(_on_player_died)
+
+
+## AI 殭屍被砍倒：封進一口中式棺材（原地），要抬去墓園埋掉，不然會再跳出來。
+func spawn_coffin(p: Player) -> Coffin:
+	var c := Coffin.new()
+	c.jiangshi = p
+	c.position = p.global_position
+	world.add_child(c)
+	p.coffin = c
+	return c
+
+
+## 真人控制的玩家變成殭屍被道士砍倒：幾秒後在家門口變回人。
+func _on_player_died(p: Player) -> void:
+	if p.ai_controlled:
+		if p.form == Player.Form.JIANGSHI and p.coffin == null and not p.buried:
+			spawn_coffin(p)
+		return
+	await get_tree().create_timer(4.0).timeout
+	if is_instance_valid(p) and p.dead and not p.ai_controlled:
+		p.revive(Vector2(352, 150) if p.player_index == 1 else NpcBrain.HOME_DOOR)
+		camera.snap_now()
+
+
+func is_p2_ai() -> bool:
+	var p := player(2)
+	return p != null and p.ai_controlled
+
+
+## 切換 P2：AI 朋友 ↔ 第二位玩家。切回雙人時把 P2 叫到 P1 旁邊，鏡頭才框得住兩人。
+func set_p2_ai(on: bool) -> void:
+	var p2 := player(2)
+	if p2 == null:
+		return
+	if not on and p2.ai_controlled:
+		brain.release()
+		if p2.is_sitting():
+			p2.stand_up()
+		var p1 := player(1)
+		if p1 != null:
+			p2.global_position = p1.global_position + Vector2(18, 0)
+	p2.ai_controlled = on
+	p2.ai_move = Vector2.ZERO
+	brain.active = on
+	p2_ai_changed.emit(on)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo or not allow_mode_keys:
+		return
+	if key.keycode == KEY_F2:
+		set_p2_ai(not is_p2_ai())
+	elif key.keycode == KEY_F3:
+		brain.debug_draw = not brain.debug_draw
+		brain.queue_redraw()
 
 
 func players() -> Array[Player]:
@@ -39,10 +137,12 @@ func tables() -> Array[CafeTable]:
 	return out
 
 
-## 所有玩家都坐在同一張桌子時回傳該桌 id，否則回傳空字串。
+## P1 與 P2 都坐在同一張桌子時回傳該桌 id，否則回傳空字串（鎮民不算）。
 func shared_table() -> String:
 	var id := ""
-	for p in players():
+	for p in [player(1), player(2)]:
+		if p == null:
+			return ""
 		if not p.is_sitting() or p.seat.table_id == "":
 			return ""
 		if id == "":

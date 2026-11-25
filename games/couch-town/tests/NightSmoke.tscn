@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://tests/night_smoke.gd" id="1_test"]
+[ext_resource type="PackedScene" path="res://src/modes/NightRounds.tscn" id="2_mode"]
+
+[node name="NightSmoke" type="Node"]
+script = ExtResource("1_test")
+
+[node name="NightRounds" parent="." instance=ExtResource("2_mode")]

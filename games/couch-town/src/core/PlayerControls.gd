@@ -3,10 +3,11 @@ extends Node
 ## 同屏雙人輸入：啟動時註冊 p1_* / p2_* 動作。
 ## P1：WASD 移動、E 互動、Q 變身；第 1 支手把（device 0）。
 ## P2：方向鍵移動、Enter 互動、右 Shift（或 /）變身；第 2 支手把（device 1）。
+## 憋氣（按住）：P1 空白鍵、P2 句點或數字鍵 0、手把 B。
 ## 手把：左搖桿／十字鍵移動、A 互動、Y 變身。
 ## 鍵盤事件用 device -1（所有裝置），手把事件綁定固定 device，兩人互不干擾。
 
-const ACTIONS := ["left", "right", "up", "down", "interact", "transform"]
+const ACTIONS := ["left", "right", "up", "down", "interact", "transform", "breath"]
 
 const KEYS := {
 	1: {
@@ -16,6 +17,7 @@ const KEYS := {
 		"down": [KEY_S],
 		"interact": [KEY_E],
 		"transform": [KEY_Q],
+		"breath": [KEY_SPACE],
 	},
 	2: {
 		"left": [KEY_LEFT],
@@ -24,6 +26,7 @@ const KEYS := {
 		"down": [KEY_DOWN],
 		"interact": [KEY_ENTER, KEY_KP_ENTER],
 		"transform": [KEY_SHIFT, KEY_SLASH],
+		"breath": [KEY_PERIOD, KEY_KP_0],
 	},
 }
 
@@ -68,10 +71,10 @@ func _register_player(index: int) -> void:
 			if keycode == KEY_SHIFT:
 				key.location = KEY_LOCATION_RIGHT   # 只有右 Shift，左 Shift 留給 P1 那一側
 			InputMap.action_add_event(action_name, key)
-		if verb == "interact" or verb == "transform":
+		if verb in ["interact", "transform", "breath"]:
 			var button := InputEventJoypadButton.new()
 			button.device = pad_device
-			button.button_index = JOY_BUTTON_A if verb == "interact" else JOY_BUTTON_Y
+			button.button_index = {"interact": JOY_BUTTON_A, "transform": JOY_BUTTON_Y, "breath": JOY_BUTTON_B}[verb]
 			InputMap.action_add_event(action_name, button)
 		else:
 			var motion := InputEventJoypadMotion.new()
@@ -83,3 +86,17 @@ func _register_player(index: int) -> void:
 			dpad.device = pad_device
 			dpad.button_index = DPAD[verb] as JoyButton
 			InputMap.action_add_event(action_name, dpad)
+
+
+const MENU_SCENE := "res://src/ui/ModeMenu.tscn"
+
+
+## Esc：回到模式選單（在選單裡按 Esc 不做事）。
+func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo or key.keycode != KEY_ESCAPE:
+		return
+	var current := get_tree().current_scene
+	if current != null and current.scene_file_path != MENU_SCENE:
+		Player.infect_players = false
+		get_tree().change_scene_to_file(MENU_SCENE)

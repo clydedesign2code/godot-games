@@ -1,0 +1,159 @@
+@tool
+class_name Graveyard
+extends Node2D
+
+## 宮廟東邊、出了鎮的山坡墓園：幾座台灣傳統墓（墓龜、墓手、墓碑、供桌）、一座后土小石碑，
+## 和幾個挖好的空墓穴。把棺材抬到空墓穴旁按互動就能埋掉（埋了殭屍就永遠出不來）。
+## 埋好的墓穴會變成新墳：土堆＋木牌＋一條封條。
+## 原點在墓園前緣中央（跟人行道同一條線）；座標都是相對原點。
+
+## 舊墓的位置（擋路）。
+@export var old_tombs: Array[Vector2] = [Vector2(-62, -74), Vector2(0, -88), Vector2(62, -74)]
+## 空墓穴的位置。
+@export var plots: Array[Vector2] = [Vector2(-60, -30), Vector2(0, -42), Vector2(60, -30)]
+## 抬著棺材離墓穴多近才埋得下去。
+@export var bury_reach := 22.0
+
+var filled: Array[bool] = []
+
+
+func _ready() -> void:
+	z_index = -4
+	filled.resize(plots.size())
+	filled.fill(false)
+	if Engine.is_editor_hint():
+		return
+	add_to_group("graveyard")
+	# 舊墓擋路：每座一塊碰撞（墓手＋墓碑的底）
+	for t in old_tombs:
+		var body := StaticBody2D.new()
+		var shape := CollisionShape2D.new()
+		var box := RectangleShape2D.new()
+		box.size = Vector2(26, 8)
+		shape.shape = box
+		body.position = t + Vector2(0, -4)
+		body.add_child(shape)
+		add_child(body)
+
+
+func plot_global(i: int) -> Vector2:
+	return to_global(plots[i])
+
+
+## 離 pos 最近、還空著、在 reach 內的墓穴；沒有就回傳 -1。
+func nearest_free_plot(pos: Vector2, reach: float = -1.0) -> int:
+	var r := bury_reach if reach < 0.0 else reach
+	var best := -1
+	var best_d := r
+	for i in range(plots.size()):
+		if filled[i]:
+			continue
+		var d := pos.distance_to(plot_global(i))
+		if d < best_d:
+			best = i
+			best_d = d
+	return best
+
+
+## 不限距離，最近的空墓穴（給 AI 找路用）。
+func any_free_plot(pos: Vector2) -> int:
+	return nearest_free_plot(pos, INF)
+
+
+func fill(i: int) -> void:
+	if i >= 0 and i < filled.size():
+		filled[i] = true
+		queue_redraw()
+
+
+func free_plots() -> int:
+	return filled.count(false)
+
+
+func _draw() -> void:
+	# 墓園地面：比較乾的草、碎石小路
+	var dry := Palette.GRASS.lerp(Palette.HONEY_DARK, 0.22)
+	draw_rect(Rect2(-86, -106, 172, 106), dry)
+	# 邊緣不規則地融進草地
+	for i in range(0, 184, 4):
+		var v := PixelArt.hash2(i, 7, 43)
+		draw_rect(Rect2(-92 + i, -112 + (v % 7), 4, 6 - (v % 7) + 1), dry)
+		draw_rect(Rect2(-92 + (v % 6), -106 + i * 0.55, 6 - (v % 6), 4), dry)
+		draw_rect(Rect2(86, -106 + i * 0.55, (v >> 3) % 6 + 1, 4), dry)
+	for i in range(28):
+		var v := PixelArt.hash2(i, 3, 41)
+		draw_rect(Rect2(-88 + (v % 176), -108 + ((v >> 2) % 100), 2, 1), Palette.GRASS_DARK)
+	draw_rect(Rect2(-6, -20, 12, 20), Palette.STONE)
+	draw_rect(Rect2(-66, -24, 132, 6), Palette.STONE)
+	for x in range(-64, 64, 6):
+		draw_rect(Rect2(x, -24, 1, 6), Palette.STONE_DARK)
+	for y in range(-20, 0, 5):
+		draw_rect(Rect2(-6, y, 12, 1), Palette.STONE_DARK)
+	# 后土（土地公）小石碑
+	_draw_houtu(Vector2(-84, -48))
+	for t in old_tombs:
+		_draw_tomb(t)
+	for i in range(plots.size()):
+		if filled[i]:
+			_draw_new_grave(plots[i])
+		else:
+			_draw_open_plot(plots[i])
+
+
+## 台灣傳統墓：後面是長草的墓龜（土丘），前面一圈石砌墓手，中間墓碑，最前面供桌與兩炷香。
+func _draw_tomb(c: Vector2) -> void:
+	PixelArt.ellipse(self, Rect2(c.x - 13, c.y - 22, 26, 14), Palette.LEAF_DARK)
+	PixelArt.ellipse(self, Rect2(c.x - 11, c.y - 22, 20, 10), Palette.LEAF)
+	draw_rect(Rect2(c.x - 6, c.y - 20, 4, 2), Palette.LEAF_LIGHT)
+	# 墓手（左右兩道弧形石牆）
+	for side in [-1, 1]:
+		for k in range(5):
+			var x: float = c.x + side * (9 + k)
+			var y := c.y - 12 + k * 2
+			draw_rect(Rect2(x - 1, y, 3, 3), Palette.STONE_DARK)
+			draw_rect(Rect2(x - 1, y, 3, 1), Palette.STONE_LIGHT)
+	draw_rect(Rect2(c.x - 9, c.y - 13, 18, 4), Palette.STONE)
+	draw_rect(Rect2(c.x - 9, c.y - 13, 18, 1), Palette.STONE_HL)
+	# 墓碑（紅字）
+	draw_rect(Rect2(c.x - 4, c.y - 18, 8, 10), Palette.INK_SOFT)
+	draw_rect(Rect2(c.x - 3, c.y - 17, 6, 9), Palette.STONE_LIGHT)
+	draw_rect(Rect2(c.x - 5, c.y - 19, 10, 2), Palette.STONE_DARK)
+	for k in range(3):
+		draw_rect(Rect2(c.x - 2 + k * 2, c.y - 15, 1, 5), Palette.VERMILION)
+	# 供桌與香
+	draw_rect(Rect2(c.x - 7, c.y - 7, 14, 3), Palette.STONE)
+	draw_rect(Rect2(c.x - 7, c.y - 7, 14, 1), Palette.STONE_HL)
+	draw_rect(Rect2(c.x - 7, c.y - 4, 14, 1), Palette.STONE_DARK)
+	draw_rect(Rect2(c.x - 2, c.y - 11, 1, 4), Palette.VERMILION)
+	draw_rect(Rect2(c.x + 1, c.y - 11, 1, 4), Palette.VERMILION)
+	draw_rect(Rect2(c.x - 2, c.y - 12, 1, 1), Palette.TILE_LIGHT)
+	draw_rect(Rect2(c.x + 1, c.y - 12, 1, 1), Palette.TILE_LIGHT)
+
+
+func _draw_open_plot(c: Vector2) -> void:
+	# 挖好的空墓穴＋旁邊一堆土＋插著的鏟子
+	PixelArt.ellipse(self, Rect2(c.x - 11, c.y - 6, 22, 9), Palette.WOOD_DARK)
+	PixelArt.ellipse(self, Rect2(c.x - 9, c.y - 5, 18, 6), Palette.INK_SOFT)
+	PixelArt.ellipse(self, Rect2(c.x + 9, c.y - 8, 10, 7), Palette.HONEY_DARK)
+	PixelArt.ellipse(self, Rect2(c.x + 10, c.y - 8, 7, 4), Palette.HONEY)
+	draw_rect(Rect2(c.x + 15, c.y - 15, 1, 8), Palette.WOOD)
+	draw_rect(Rect2(c.x + 14, c.y - 9, 3, 3), Palette.STONE_DARK)
+
+
+func _draw_new_grave(c: Vector2) -> void:
+	# 新墳：土堆、木牌、一條黃封條
+	PixelArt.ellipse(self, Rect2(c.x - 11, c.y - 9, 22, 11), Palette.HONEY_DARK)
+	PixelArt.ellipse(self, Rect2(c.x - 9, c.y - 9, 16, 7), Palette.HONEY)
+	draw_rect(Rect2(c.x - 2, c.y - 17, 5, 10), Palette.WOOD_DARK)
+	draw_rect(Rect2(c.x - 1, c.y - 16, 3, 8), Palette.WOOD_LIGHT)
+	draw_rect(Rect2(c.x, c.y - 15, 1, 5), Palette.INK)
+	draw_rect(Rect2(c.x - 6, c.y - 6, 3, 5), Palette.MUSTARD)
+	draw_rect(Rect2(c.x - 5, c.y - 5, 1, 3), Palette.VERMILION)
+
+
+func _draw_houtu(c: Vector2) -> void:
+	draw_rect(Rect2(c.x - 4, c.y - 9, 8, 9), Palette.INK_SOFT)
+	draw_rect(Rect2(c.x - 3, c.y - 8, 6, 8), Palette.STONE)
+	draw_rect(Rect2(c.x - 5, c.y - 10, 10, 2), Palette.STONE_DARK)
+	draw_rect(Rect2(c.x - 1, c.y - 7, 2, 5), Palette.VERMILION)
+	draw_rect(Rect2(c.x - 3, c.y, 6, 2), Palette.STONE_DARK)

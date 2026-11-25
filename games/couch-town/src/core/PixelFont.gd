@@ -17,7 +17,8 @@ const GLYPHS := {
 	"8": [7, 5, 7, 5, 7], "9": [7, 5, 7, 1, 6],
 	"+": [0, 2, 7, 2, 0], "-": [0, 0, 7, 0, 0], "/": [1, 1, 2, 4, 4], ":": [0, 2, 0, 2, 0],
 	".": [0, 0, 0, 0, 2], "<": [1, 2, 4, 2, 1], ">": [4, 2, 1, 2, 4], "^": [2, 5, 0, 0, 0],
-	"v": [0, 0, 0, 5, 2], " ": [0, 0, 0, 0, 0],
+	"v": [0, 0, 0, 5, 2], " ": [0, 0, 0, 0, 0], "!": [2, 2, 2, 0, 2], "?": [6, 1, 2, 0, 2],
+	"(": [1, 2, 2, 2, 1], ")": [4, 2, 2, 2, 4], ",": [0, 0, 0, 2, 4], "'": [2, 2, 0, 0, 0], "=": [0, 7, 0, 7, 0],
 }
 
 const ADVANCE := 4
@@ -28,14 +29,19 @@ static func text_width(text: String) -> int:
 	return maxi(0, text.length() * ADVANCE - 1)
 
 
-## 畫一行字。shadow 不是透明色時，往右下 1px 先畫一層陰影。
-static func draw_text(ci: CanvasItem, pos: Vector2, text: String, color: Color, shadow: Color = Color(0, 0, 0, 0)) -> void:
+## 畫一行字。shadow 不是透明色時，往右下先畫一層陰影。scale = 每個字點的像素大小（標題用 2 或 3）。
+static func draw_text(ci: CanvasItem, pos: Vector2, text: String, color: Color, shadow: Color = Color(0, 0, 0, 0), scale: int = 1) -> void:
 	if shadow.a > 0.0:
-		_draw_line(ci, pos + Vector2(1, 1), text, shadow)
-	_draw_line(ci, pos, text, color)
+		var off := 1 if scale <= 1 else maxi(1, scale / 2)
+		_draw_line(ci, pos + Vector2(off, off), text, shadow, scale)
+	_draw_line(ci, pos, text, color, scale)
 
 
-static func _draw_line(ci: CanvasItem, pos: Vector2, text: String, color: Color) -> void:
+static func text_width_scaled(text: String, scale: int) -> int:
+	return text_width(text) * scale
+
+
+static func _draw_line(ci: CanvasItem, pos: Vector2, text: String, color: Color, scale: int = 1) -> void:
 	var x := pos.x
 	for i in range(text.length()):
 		var ch := text[i]
@@ -44,5 +50,5 @@ static func _draw_line(ci: CanvasItem, pos: Vector2, text: String, color: Color)
 			var bits: int = rows[y]
 			for bx in range(3):
 				if bits & (4 >> bx):
-					ci.draw_rect(Rect2(x + bx, pos.y + y, 1, 1), color)
-		x += ADVANCE
+					ci.draw_rect(Rect2(x + bx * scale, pos.y + y * scale, scale, scale), color)
+		x += ADVANCE * scale

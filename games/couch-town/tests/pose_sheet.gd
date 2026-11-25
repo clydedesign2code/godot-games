@@ -11,6 +11,7 @@ const POSES := ["idle", "walk", "wave", "cheer", "scared", "run", "point", "crou
 const FORM_COLUMNS := ["FRONT", "SIDE", "BACK", "MOVE", "MOVE", "MOVE", "SIT", "CHANGE"]
 const COL_W := 40
 const ROW_FEET := [52, 108, 164]
+const FORM_ROWS := [40, 84, 128, 172]
 ## 截圖用的固定時間（讓揮手、跑步停在最好讀的那一格）
 const SNAP_TIME := {"walk": 0.25, "run": 0.25, "wave": 0.1, "hop": 0.32}
 
@@ -41,21 +42,23 @@ func _build_poses() -> void:
 
 
 func _build_forms() -> void:
-	var forms := [Player.Form.HUMAN, Player.Form.JIANGSHI, Player.Form.WEREWOLF]
-	for row in range(3):
+	var forms := [Player.Form.HUMAN, Player.Form.JIANGSHI, Player.Form.WEREWOLF, Player.Form.TAOIST]
+	for row in range(4):
 		var f: Player.Form = forms[row]
-		var stand: String = ["idle", "js_stand", "prowl"][row]
-		var move: String = ["walk", "hop", "run"][row]
+		var stand: String = ["idle", "js_stand", "prowl", "idle"][row]
+		var move: String = ["walk", "hop", "run", "swing"][row]
 		var index := 1 if row % 2 == 0 else 2
-		var y: int = ROW_FEET[row]
+		var y: int = FORM_ROWS[row]
 		_spawn(index, f, Vector2(20, y), Vector2.DOWN, stand, 0.0)
 		_spawn(index, f, Vector2(60, y), Vector2.RIGHT, stand, 0.0)
 		_spawn(index, f, Vector2(100, y), Vector2.UP, stand, 0.0)
-		_spawn(index, f, Vector2(140, y), Vector2.RIGHT, move, 0.25 if move != "hop" else 0.32)
-		_spawn(index, f, Vector2(180, y), Vector2.LEFT, move, 0.75 if move != "hop" else 0.8)
-		_spawn(index, f, Vector2(220, y), Vector2.DOWN, move, 0.25 if move != "hop" else 0.32)
+		var t1 := {"hop": 0.32, "swing": 0.15}.get(move, 0.25) as float
+		var t2 := {"hop": 0.8, "swing": 0.6}.get(move, 0.75) as float
+		_spawn(index, f, Vector2(140, y), Vector2.RIGHT, move, t1)
+		_spawn(index, f, Vector2(180, y), Vector2.LEFT, move, t2)
+		_spawn(index, f, Vector2(220, y), Vector2.DOWN, move, t2)
 		_spawn(index, f, Vector2(260, y), Vector2.RIGHT, "sit", 0.0)
-		_spawn(index, f, Vector2(300, y), Vector2.DOWN, "transform", 0.0)
+		_spawn(index, f, Vector2(300, y), Vector2.DOWN, "transform" if row < 3 else "bow", 0.0)
 
 
 func _spawn(index: int, f: Player.Form, pos: Vector2, face: Vector2, pose: String, t: float) -> void:
@@ -87,8 +90,8 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 320, 180), Palette.STONE_LIGHT)
-	for row in range(3):
-		var y: int = ROW_FEET[row]
+	var rows: Array = FORM_ROWS if _sheet == "forms" else ROW_FEET
+	for y: int in rows:
 		draw_rect(Rect2(0, y, 320, 1), Palette.STONE_DARK)
 		draw_rect(Rect2(0, y + 1, 320, 1), Palette.STONE)
 	var labels: Array = POSES if _sheet != "forms" else FORM_COLUMNS
@@ -97,9 +100,9 @@ func _draw() -> void:
 		var x := 20 + i * COL_W - PixelFont.text_width(label) / 2.0
 		PixelFont.draw_text(self, Vector2(floorf(x), 2), label, Palette.INK_SOFT)
 	if _sheet == "forms":
-		for row in range(3):
-			var row_name: String = ["HUMAN", "JIANGSHI", "WEREWOLF"][row]
-			PixelFont.draw_text(self, Vector2(2, ROW_FEET[row] + 3), row_name, Palette.STONE_DARK)
+		for row in range(4):
+			var row_name: String = ["HUMAN", "JIANGSHI", "WEREWOLF", "TAOIST"][row]
+			PixelFont.draw_text(self, Vector2(2, FORM_ROWS[row] + 3), row_name, Palette.STONE_DARK)
 	else:
 		for i in range(POSES.size()):
 			PixelFont.draw_text(self, Vector2(19 + i * COL_W, ROW_FEET[2] + 3), str(i + 1), Palette.STONE_DARK)

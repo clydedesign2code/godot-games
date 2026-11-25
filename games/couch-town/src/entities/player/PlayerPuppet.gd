@@ -13,8 +13,8 @@ extends RefCounted
 ##   arm_a / arm_b = Vector2(肩, 肘)、leg_a / leg_b = Vector2(髖, 膝)、lift_a / lift_b、skirt（官服下擺要不要畫）。
 ##   側面 a = 近側（畫在身體前面）、b = 遠側；正面 a = 畫面右側、b = 畫面左側。
 
-const POSE_NAMES := ["idle", "walk", "sit", "wave", "cheer", "scared", "run", "point", "crouch", "hop", "js_stand", "prowl", "transform"]
-const FORMS := ["human", "jiangshi", "werewolf"]
+const POSE_NAMES := ["idle", "walk", "sit", "wave", "cheer", "scared", "run", "point", "crouch", "hop", "js_stand", "prowl", "transform", "bow", "swing", "hold_breath", "gasp"]
+const FORMS := ["human", "jiangshi", "werewolf", "taoist"]
 
 # ─── 頭（含輪廓）────────────────────────────────────────
 # 人類：o 輪廓 h/H 頭髮 s/S 皮膚 e 眼 b 腮紅
@@ -79,6 +79,37 @@ const JIANGSHI_BACK := [
 	"oSShhhSSo",
 	".ooooooo.",
 ]
+# 道士：K 黑色道冠（頂上一顆髻），其餘同人類
+const TAOIST_FRONT := [
+	"...ooo...",
+	"..oKKKo..",
+	".oKKKKKo.",
+	"oKKKKKKKo",
+	"ohesseSHo",
+	"osesseSSo",
+	"obssssbSo",
+	".ooooooo.",
+]
+const TAOIST_SIDE := [
+	"..ooo...",
+	".oKKKo..",
+	".oKKKKoo",
+	"oKKKKKKo",
+	"ohhHseso",
+	"ohHsseso",
+	"ohHssbso",
+	".oooooo.",
+]
+const TAOIST_BACK := [
+	"...ooo...",
+	"..oKKKo..",
+	".oKKKKKo.",
+	"oKKKKKKKo",
+	"ohhhhhhHo",
+	"ohhhhhHHo",
+	"oShhhhHSo",
+	".ooooooo.",
+]
 # 狼人：f/F 毛 m 口鼻 n 鼻頭 w 尖牙 y 黃眼
 const WOLF_FRONT := [
 	"o.......o",
@@ -120,6 +151,8 @@ const WOLF_BACK := [
 static func look(form: String, colors: Dictionary) -> Dictionary:
 	var shirt: Color = colors["shirt"]
 	var shirt_dark: Color = colors["shirt_dark"]
+	var skin: Color = colors.get("skin", Palette.SKIN)
+	var skin_shade: Color = colors.get("skin_shade", Palette.SKIN_SHADE)
 	var l := {
 		"form": form, "stamp": 2,
 		"torso_front": 7, "torso_side": 6, "torso_h": 7, "neck": 1,
@@ -127,13 +160,13 @@ static func look(form: String, colors: Dictionary) -> Dictionary:
 		"head_front": HUMAN_FRONT, "head_side": HUMAN_SIDE, "head_back": HUMAN_BACK,
 		"legend": {
 			"o": Palette.INK, "h": colors["hair"], "H": colors["hair_dark"],
-			"s": Palette.SKIN, "S": Palette.SKIN_SHADE, "e": Palette.INK, "b": Palette.BLUSH,
+			"s": skin, "S": skin_shade, "e": Palette.INK, "b": Palette.BLUSH,
 		},
-		"neck_color": Palette.SKIN_SHADE,
+		"neck_color": skin_shade,
 		"shirt": shirt, "shirt_dark": shirt_dark, "waist": Palette.PANTS,
-		"arm": [shirt, Palette.SKIN, Palette.SKIN], "arm_far": [shirt_dark, Palette.SKIN_SHADE, Palette.SKIN_SHADE],
+		"arm": [shirt, skin, skin], "arm_far": [shirt_dark, skin_shade, skin_shade],
 		"leg": [Palette.PANTS, Palette.PANTS, Palette.SHOES], "leg_far": [Palette.PANTS_DARK, Palette.PANTS_DARK, Palette.SHOES],
-		"robe": false, "tail": false, "badge": false, "torn": false,
+		"robe": false, "tail": false, "badge": false, "torn": false, "taiji": false, "sword": false,
 	}
 	match form:
 		"jiangshi":
@@ -156,6 +189,24 @@ static func look(form: String, colors: Dictionary) -> Dictionary:
 			l["robe"] = true
 			l["badge"] = true
 			l["trim"] = shirt
+		"taoist":
+			# 道士：黃道袍（下擺蓋腿）、玩家色腰帶與滾邊、胸前太極、黑道冠，手持桃木劍
+			l["head_front"] = TAOIST_FRONT
+			l["head_side"] = TAOIST_SIDE
+			l["head_back"] = TAOIST_BACK
+			var legend: Dictionary = l["legend"]
+			legend["K"] = Palette.INK_SOFT
+			l["shirt"] = Palette.MUSTARD
+			l["shirt_dark"] = Palette.MUSTARD_DARK
+			l["waist"] = shirt
+			l["arm"] = [Palette.MUSTARD, Palette.MUSTARD, skin]
+			l["arm_far"] = [Palette.MUSTARD_DARK, Palette.MUSTARD_DARK, skin_shade]
+			l["leg"] = [Palette.INK_SOFT, Palette.INK_SOFT, Palette.INK]
+			l["leg_far"] = [Palette.INK_SOFT, Palette.INK_SOFT, Palette.INK]
+			l["robe"] = true
+			l["trim"] = shirt
+			l["taiji"] = true
+			l["sword"] = true
 		"werewolf":
 			l["stamp"] = 3
 			l["torso_front"] = 9
@@ -187,6 +238,7 @@ static func _base() -> Dictionary:
 		"arm_a": Vector2(6, 8), "arm_b": Vector2(6, 8),
 		"leg_a": Vector2(0, 0), "leg_b": Vector2(0, 0),
 		"lift_a": 0, "lift_b": 0, "skirt": true, "fore": 1.0,
+		"arm_in": 0, "hide_back_arms": false,
 	}
 
 
@@ -290,10 +342,13 @@ static func pose(name: String, view: String, t: float) -> Dictionary:
 				p["arm_a"] = Vector2(90, 0)
 				p["arm_b"] = Vector2(90, 0)
 			else:
-				# 正面看手往前伸＝縮短，避免看起來像 T 字站姿
-				p["arm_a"] = Vector2(80, 10)
-				p["arm_b"] = Vector2(80, 10)
-				p["fore"] = 0.55
+				# 殭屍的手是往前平伸：正面看＝朝著鏡頭，只看到胸前兩截縮短的袖子和手掌；
+				# 背面看＝手在身體前面被擋住，只看得到背影
+				p["arm_a"] = Vector2(-4, 0)
+				p["arm_b"] = Vector2(-4, 0)
+				p["fore"] = 0.7
+				p["arm_in"] = 2
+				p["hide_back_arms"] = true
 			if name == "hop":
 				if t < 0.65:
 					p["drop"] = -roundi(4.0 * sin(PI * t / 0.65))
@@ -313,6 +368,43 @@ static func pose(name: String, view: String, t: float) -> Dictionary:
 				p["arm_b"] = Vector2(20, -15)
 				p["leg_a"] = Vector2(10, 0)
 				p["leg_b"] = Vector2(10, 0)
+		"bow":
+			# 在香爐前鞠躬上香：上身前傾、雙手合在胸前
+			p["lean"] = 2
+			p["drop"] = 1
+			if side:
+				p["arm_a"] = Vector2(70, 70)
+				p["arm_b"] = Vector2(60, 80)
+			else:
+				p["arm_a"] = Vector2(-20, 150)
+				p["arm_b"] = Vector2(-20, 150)
+				p["arm_in"] = 1
+		"swing":
+			# 揮劍：t 0..1，從高舉到前下方（前段快、後段收）
+			var k := 1.0 - pow(1.0 - clampf(t, 0.0, 1.0), 2.0)
+			p["lean"] = 1 if k > 0.4 else 0
+			if side:
+				p["arm_a"] = Vector2(lerpf(165.0, 55.0, k), lerpf(0.0, 15.0, k))
+				p["leg_a"] = Vector2(lerpf(0.0, 25.0, k), lerpf(0.0, 20.0, k))
+				p["leg_b"] = Vector2(lerpf(0.0, -15.0, k), 10.0)
+			else:
+				p["arm_a"] = Vector2(lerpf(160.0, 40.0, k), lerpf(10.0, -40.0, k))
+		"hold_breath":
+			# 憋氣：雙手摀住嘴、縮著不動
+			p["drop"] = 1
+			if side:
+				p["arm_a"] = Vector2(60, 105)
+				p["arm_b"] = Vector2(50, 110)
+			else:
+				p["arm_a"] = Vector2(15, 150)
+				p["arm_b"] = Vector2(15, 150)
+				p["arm_in"] = 1
+		"gasp":
+			# 憋不住了：大口吸氣、身體往後仰
+			p["lean"] = -1
+			p["drop"] = -1
+			p["arm_a"] = Vector2(25, 10)
+			p["arm_b"] = Vector2(25, 10)
 		"transform":
 			# 變身瞬間：雙手張開、微微跳起，左右抖動
 			p["drop"] = -1
@@ -377,7 +469,10 @@ static func draw(ci: CanvasItem, view: String, flip: bool, p: Dictionary, l: Dic
 		if neck > 0:
 			_neck(ctx, Rect2(-2 + lean, outline_top - neck, 3, neck), l)
 		_head(ctx, head_origin, head_rows, l["legend"], head_w)
-		_arm(ctx, sh_near, p["arm_a"], 1.0, l["arm"], l)
+		var grip := _arm(ctx, sh_near, p["arm_a"], 1.0, l["arm"], l)
+		if l["sword"]:
+			_draw_trail(ctx, p, l, sh_near, 1.0)
+			_sword(ctx, grip)
 	else:
 		var tw: int = l["torso_front"]
 		var half := tw / 2
@@ -387,11 +482,18 @@ static func draw(ci: CanvasItem, view: String, flip: bool, p: Dictionary, l: Dic
 		var leg_r := half - 1
 		var leg_l := -leg_r - stamp + 1
 		var sh_y := torso_top
+		# 手往鏡頭方向伸時，肩膀往內收，手臂疊在胸前
+		var arm_in: int = p["arm_in"]
+		arm_r -= arm_in
+		arm_l += arm_in
 		if back:
 			if l["tail"]:
 				_tail(ctx, Vector2(-1, hip_y - 1), 20.0, l)
-			_arm(ctx, Vector2(arm_r + lean, sh_y), p["arm_a"], 1.0, l["arm"], l, p["fore"])
-			_arm(ctx, Vector2(arm_l + lean, sh_y), p["arm_b"], -1.0, l["arm"], l, p["fore"])
+			if not p["hide_back_arms"]:
+				var back_grip := _arm(ctx, Vector2(arm_r + lean, sh_y), p["arm_a"], 1.0, l["arm"], l, p["fore"])
+				_arm(ctx, Vector2(arm_l + lean, sh_y), p["arm_b"], -1.0, l["arm"], l, p["fore"])
+				if l["sword"]:
+					_sword(ctx, back_grip)
 		_leg_front(ctx, Vector2(leg_r, hip_y), p["leg_a"], p["lift_a"], 1.0, l["leg"], l)
 		_leg_front(ctx, Vector2(leg_l, hip_y), p["leg_b"], p["lift_b"], -1.0, l["leg"], l)
 		if skirt:
@@ -402,8 +504,11 @@ static func draw(ci: CanvasItem, view: String, flip: bool, p: Dictionary, l: Dic
 		head_origin.x = -head_w / 2 + lean
 		_head(ctx, head_origin, head_rows, l["legend"], head_w)
 		if not back:
-			_arm(ctx, Vector2(arm_r + lean, sh_y), p["arm_a"], 1.0, l["arm"], l, p["fore"])
+			var front_grip := _arm(ctx, Vector2(arm_r + lean, sh_y), p["arm_a"], 1.0, l["arm"], l, p["fore"])
 			_arm(ctx, Vector2(arm_l + lean, sh_y), p["arm_b"], -1.0, l["arm"], l, p["fore"])
+			if l["sword"]:
+				_draw_trail(ctx, p, l, Vector2(arm_r + lean, sh_y), 1.0)
+				_sword(ctx, front_grip)
 
 
 static func _dir(deg: float, sign: float) -> Vector2:
@@ -411,10 +516,41 @@ static func _dir(deg: float, sign: float) -> Vector2:
 	return Vector2(sin(a) * sign, cos(a))
 
 
-static func _arm(ctx: Dictionary, shoulder: Vector2, angles: Vector2, sign: float, c: Array, l: Dictionary, fore: float = 1.0) -> void:
+## 畫一隻手臂；回傳 [手的位置, 前臂方向角度]（給持劍用）。
+static func _arm(ctx: Dictionary, shoulder: Vector2, angles: Vector2, sign: float, c: Array, l: Dictionary, fore: float = 1.0, draw_it: bool = true) -> Array:
 	var elbow := shoulder + _dir(angles.x, sign) * float(l["upper_arm"]) * fore
 	var hand := elbow + _dir(angles.x + angles.y, sign) * float(l["forearm"]) * fore
-	_limb(ctx, [shoulder, elbow, hand], [c[0], c[1]], c[2], false)
+	if draw_it:
+		_limb(ctx, [shoulder, elbow, hand], [c[0], c[1]], c[2], false)
+	return [hand, angles.x + angles.y, sign]
+
+
+## 桃木劍：沿前臂方向伸出 11px 的木劍身、深色護手、紅色劍穗。alpha < 1 時只畫劍身殘影（揮劍軌跡）。
+static func _sword(ctx: Dictionary, grip: Array, alpha: float = 1.0) -> void:
+	var hand: Vector2 = grip[0]
+	var deg: float = grip[1]
+	var sign: float = grip[2]
+	var dir := _dir(deg, sign)
+	var base := hand + dir * 1.5
+	var tip := base + dir * 11.0
+	if alpha < 1.0:
+		var steps := 12
+		for i in range(steps + 1):
+			var q := base.lerp(tip, float(i) / steps)
+			_rect(ctx, Rect2(floorf(q.x), floorf(q.y), 2, 2), Color(Palette.PAPER, alpha))
+		return
+	var saved: int = ctx["stamp"]
+	ctx["stamp"] = 2
+	_limb(ctx, [base, base.lerp(tip, 0.5), tip], [Palette.WOOD_LIGHT, Palette.WOOD_LIGHT], Palette.HONEY_LIGHT, false)
+	ctx["stamp"] = saved
+	# 護手（跟劍身垂直）與劍穗
+	var across := Vector2(-dir.y, dir.x)
+	for k in [-2, -1, 0, 1, 2]:
+		var g: Vector2 = (base + across * k).floor()
+		_rect(ctx, Rect2(g.x, g.y, 2, 2), Palette.WOOD_DARK)
+	var tassel := (hand - dir * 1.0).floor()
+	_rect(ctx, Rect2(tassel.x, tassel.y + 1, 1, 3), Palette.VERMILION)
+	_rect(ctx, Rect2(tassel.x, tassel.y + 4, 1, 1), Palette.MUSTARD)
 
 
 static func _leg_side(ctx: Dictionary, hip: Vector2, angles: Vector2, c: Array, l: Dictionary) -> void:
@@ -463,6 +599,17 @@ static func _limb(ctx: Dictionary, joints: Array, seg_colors: Array, end_color: 
 		_rect(ctx, Rect2(last.x + n, last.y + n - 2, 1, 2), end_color)
 
 
+## 揮劍時在劍的前兩個位置畫淡淡的殘影（Crawl 式的動態模糊）。
+static func _draw_trail(ctx: Dictionary, p: Dictionary, l: Dictionary, shoulder: Vector2, sign: float) -> void:
+	if not p.has("trail"):
+		return
+	var alpha := 0.55
+	for angles: Vector2 in p["trail"]:
+		var g := _arm(ctx, shoulder, angles, sign, l["arm"], l, 1.0, false)
+		_sword(ctx, g, alpha)
+		alpha *= 0.55
+
+
 static func _torso(ctx: Dictionary, fill: Rect2, l: Dictionary, front: bool) -> void:
 	_rect(ctx, fill.grow(1), Palette.INK)
 	_rect(ctx, Rect2(fill.position, Vector2(fill.size.x, fill.size.y - 1)), l["shirt"])
@@ -473,7 +620,14 @@ static func _torso(ctx: Dictionary, fill: Rect2, l: Dictionary, front: bool) -> 
 		var c := Vector2(fill.position.x + floorf(fill.size.x / 2.0) - 1, fill.position.y + 2)
 		_rect(ctx, Rect2(c.x, c.y, 3, 3), Palette.MUSTARD)
 		_rect(ctx, Rect2(c.x + 1, c.y + 1, 1, 1), l["trim"])
-	if l["robe"]:
+	if l["taiji"] and front:
+		# 胸前小太極
+		var c := Vector2(fill.position.x + floorf(fill.size.x / 2.0) - 1, fill.position.y + 1)
+		_rect(ctx, Rect2(c.x, c.y, 3, 3), Palette.INK)
+		_rect(ctx, Rect2(c.x, c.y, 2, 1), Palette.PAPER)
+		_rect(ctx, Rect2(c.x, c.y + 1, 1, 1), Palette.PAPER)
+		_rect(ctx, Rect2(c.x + 2, c.y + 2, 1, 1), Palette.PAPER)
+	elif l["robe"]:
 		_rect(ctx, Rect2(fill.position.x + floorf(fill.size.x / 2.0), fill.position.y, 1, fill.size.y - 1), l["trim"] if not front else l["shirt_dark"])
 	if l["torn"]:
 		# 撐破的上衣：下擺鋸齒、胸口露毛

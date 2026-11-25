@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/modes/RoomDirector.gd" id="1_room"]
+[ext_resource type="PackedScene" path="res://src/levels/street_cafe/StreetCafe.tscn" id="2_level"]
+
+[node name="RoomByRoom" type="Node"]
+script = ExtResource("1_room")
+
+[node name="StreetCafe" parent="." instance=ExtResource("2_level")]
+
+[node name="Hud" type="CanvasLayer" parent="."]
+layer = 48
+
+[node name="Panel" type="Control" parent="Hud"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

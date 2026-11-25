@@ -32,6 +32,9 @@ func _run() -> void:
 	p1 = level.player(1)
 	p2 = level.player(2)
 	camera = level.camera
+	# 這支測試是雙人模式：P2 由測試的輸入動作控制，不是 AI
+	level.set_p2_ai(false)
+	level.set_townsfolk_enabled(false)   # 鎮民另有測試（TownSmoke）
 	level.together_changed.connect(func(id: String, on: bool) -> void: _together_events.append("%s:%s" % [id, on]))
 	await _frames(10)
 
@@ -39,6 +42,7 @@ func _run() -> void:
 	_check_input_map()
 	_check_landmarks()
 	_expect(p1 != null and p2 != null, "Both players exist")
+	_expect(not p2.ai_controlled and not level.brain.active, "F2 two-player mode: P2 is not AI")
 	_expect(level.roof.opacity > 0.99, "Roof covers the café while everyone is outside")
 	await _capture("01_street")
 

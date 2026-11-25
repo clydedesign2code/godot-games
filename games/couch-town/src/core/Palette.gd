@@ -93,6 +93,8 @@ const BRONZE := Color("a0783a")
 const LANTERN := Color("d8443a")
 
 # 變身：殭屍皮膚、狼毛
+const SICK := Color("a9c08a")        # 被咬後異變中的臉色（比殭屍更青，比較看得出來）
+const SICK_SHADE := Color("85a06c")
 const JS_SKIN := Color("c5d0b0")
 const JS_SKIN_SHADE := Color("9daf8e")
 const FUR_DARK := Color("5f5452")
@@ -118,8 +120,32 @@ const P2_HAIR := Color("344068")
 const P2_HAIR_DARK := Color("252d4c")
 
 
-## [上衣, 上衣暗面, 頭髮, 頭髮暗面]
+# 其他膚色（鎮民用）
+const SKIN_TAN := Color("e8b98c")
+const SKIN_TAN_SHADE := Color("c9966d")
+const SKIN_DEEP := Color("c98e62")
+const SKIN_DEEP_SHADE := Color("a8704b")
+
+
+## [上衣, 上衣暗面, 頭髮, 頭髮暗面]。1、2 是玩家；3 以後是鎮民。
 static func player_colors(index: int) -> Array[Color]:
-	if index == 2:
-		return [P2, P2_DARK, P2_HAIR, P2_HAIR_DARK]
+	match index:
+		2:
+			return [P2, P2_DARK, P2_HAIR, P2_HAIR_DARK]
+		3:
+			return [CORAL, CORAL_DARK, INK_SOFT, INK]
+		4:
+			return [INDIGO, INDIGO_DARK, MUSTARD_DARK, WOOD]
+		5:
+			return [JADE, JADE_DARK, WOOD, WOOD_DARK]
 	return [P1, P1_DARK, P1_HAIR, P1_HAIR_DARK]
+
+
+## [皮膚, 皮膚暗面]
+static func skin_colors(index: int) -> Array[Color]:
+	match index:
+		4:
+			return [SKIN_TAN, SKIN_TAN_SHADE]
+		5:
+			return [SKIN_DEEP, SKIN_DEEP_SHADE]
+	return [SKIN, SKIN_SHADE]

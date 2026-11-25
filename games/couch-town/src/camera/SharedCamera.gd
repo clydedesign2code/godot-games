@@ -1,7 +1,8 @@
 class_name SharedCamera
 extends Camera2D
 
-## 同屏共用鏡頭：跟隨所有玩家腳底的中點，不縮放（保持像素整數倍）。
+## 同屏共用鏡頭：跟隨所有真人玩家腳底的中點，不縮放（保持像素整數倍）。
+## 單人測試時 P2 由 AI 控制，鏡頭只跟真人，NPC 可以自己走出畫面。
 ## 兩人同框的保證來自 clamp_velocity：玩家不能離其他人太遠，
 ## 走到畫面邊緣會被「牽住」。上方留比較多邊距，因為角色往上高約 23px。
 
@@ -43,8 +44,17 @@ func players() -> Array[Player]:
 	return out
 
 
+## 鏡頭要框住的玩家：AI 控制的 NPC 與待在建築裡的人不算。
+func framed_players() -> Array[Player]:
+	var out: Array[Player] = []
+	for p in players():
+		if not p.ai_controlled and not p.away:
+			out.append(p)
+	return out
+
+
 func target_center() -> Vector2:
-	var list := players()
+	var list := framed_players()
 	if list.is_empty():
 		return global_position
 	var lo := list[0].global_position
@@ -85,12 +95,12 @@ func _physics_process(delta: float) -> void:
 
 ## 限制玩家速度，讓他下一步不會離其他玩家超過 max_span。
 func clamp_velocity(who: Player, vel: Vector2, delta: float) -> Vector2:
-	if delta <= 0.0:
+	if delta <= 0.0 or who.ai_controlled:
 		return vel
 	var span := max_span()
 	var lo := Vector2(-INF, -INF)
 	var hi := Vector2(INF, INF)
-	for other in players():
+	for other in framed_players():
 		if other == who:
 			continue
 		for point in other.leash_points():
