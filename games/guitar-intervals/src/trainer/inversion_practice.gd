@@ -1,5 +1,7 @@
 extends VBoxContainer
 ## Explore a chord on a chosen string set, then recall the same voicing on the board.
+signal lesson_edit_requested
+
 const Theory = preload("res://src/theory/fretboard_theory.gd")
 const Inversions = preload("res://src/theory/inversion_theory.gd")
 const Fingering = preload("res://src/theory/guitar_fingering.gd")
@@ -287,7 +289,7 @@ func _build_controls() -> void:
 		listen_button.add_theme_color_override(state, P.INK)
 	reveal_button = _button(screen_actions, "遮住位置", _toggle_reference)
 	practice_button = _button(screen_actions, "用這個練習", _enter_practice)
-	back_button = _button(screen_actions, "← 返回查閱", return_to_lookup)
+	back_button = _button(screen_actions, "← 返回查閱", _leave_practice)
 	board = Board.new()
 	board.read_quiz = true
 	board.nearby = false
@@ -365,6 +367,23 @@ func set_active(value: bool) -> void:
 		_start_question(shape_index)
 
 
+## A dedicated instance keeps the chord explorer's settings and score separate.
+func start_lesson(config: Dictionary) -> void:
+	root_pc = config.root
+	chord_index = config.kind
+	string_count = config.count
+	first_string = config.first
+	inversion = config.inversion
+	correct_count = 0
+	mistakes = 0
+	fixed_count = true
+	is_practicing = true
+	active = true
+	show()
+	back_button.text = "修改練習或換影片"
+	_start_question()
+
+
 func _set_root(value: int) -> void:
 	if root_pc != value:
 		root_pc = value
@@ -426,6 +445,13 @@ func _enter_practice() -> void:
 	is_practicing = true
 	revealed = false
 	_start_question(shape_index)
+
+
+func _leave_practice() -> void:
+	if lesson_edit_requested.has_connections():
+		lesson_edit_requested.emit()
+	else:
+		return_to_lookup()
 
 
 func return_to_lookup() -> void:

@@ -116,7 +116,8 @@ func _ready() -> void:
 		board.sounding.clear()
 		board.queue_redraw()
 	)
-	_set_mode(4)
+	var open_lesson := OS.has_feature("web") and str(JavaScriptBridge.get_interface("window").location.hash) == "#lesson"
+	_set_mode(5 if open_lesson else 4)
 
 
 func _label(value: String, font_size: int = 16, color: Color = P.INK) -> Label:
@@ -458,6 +459,7 @@ func _build_ui() -> void:
 	content.add_child(inversion_practice)
 	tutorial_practice = TutorialPractice.new()
 	tutorial_practice.tone_player = tone_player
+	tutorial_practice.mono_font = mono_font
 	content.add_child(tutorial_practice)
 	resized.connect(_update_instrument_layout)
 	_update_instrument_layout()

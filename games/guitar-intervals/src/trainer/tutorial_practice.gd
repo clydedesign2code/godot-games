@@ -1,21 +1,19 @@
 extends VBoxContainer
-## A reference video and a learner-selected topic drive an original fretboard drill.
+## Start a playable drill from the learner’s reviewed lesson settings.
 const Board = preload("res://src/fretboard/fretboard.gd")
 const Theory = preload("res://src/theory/fretboard_theory.gd")
 const Chords = preload("res://src/theory/inversion_theory.gd")
 const P = preload("res://src/ui/instrument_theme.gd")
-const EXAMPLE_URL := "https://www.youtube.com/watch?v=K7F5JDC621M"
+const TutorialEditor = preload("res://src/trainer/tutorial_editor.gd")
+const InversionPractice = preload("res://src/trainer/inversion_practice.gd")
 const TOPICS := ["大三和弦琶音", "小三和弦琶音"]
 
 var tone_player: Node
-var form := VBoxContainer.new()
+var mono_font: Font
+var editor := TutorialEditor.new()
 var exercise := VBoxContainer.new()
-var link_input := LineEdit.new()
-var status := Label.new()
-var start_button: Button
-var topic_keys: Array[Button] = []
-var topic := -1
-var video_url := ""
+var lesson_inversions: InversionPractice
+var playing := {}
 var question := Label.new()
 var feedback := Label.new()
 var board := Board.new()
@@ -26,31 +24,6 @@ var question_index := 0
 var step := 0
 var shape: Array = []
 var names: Array[String] = []
-
-
-static func canonical_url(raw: String) -> String:
-	var text := raw.strip_edges()
-	var parts := text.split("://", true, 1)
-	if parts.size() != 2 or parts[0].to_lower() not in ["http", "https"]:
-		return ""
-	var path := parts[1].get_slice("#", 0).split("/", true, 1)
-	if path.size() != 2:
-		return ""
-	var host := path[0].to_lower()
-	var route := path[1].get_slice("?", 0)
-	var id := ""
-	if host == "youtu.be":
-		id = route
-	elif host in ["www.youtube.com", "youtube.com", "m.youtube.com"]:
-		if route == "watch":
-			for pair in path[1].get_slice("?", 1).split("&"):
-				if pair.begins_with("v="):
-					id = pair.substr(2)
-					break
-		elif route.begins_with("shorts/") or route.begins_with("embed/") or route.begins_with("live/"):
-			id = route.split("/", true, 1)[1]
-	var valid := RegEx.create_from_string("^[A-Za-z0-9_-]{11}$")
-	return "https://www.youtube.com/watch?v=" + id if valid.search(id) else ""
 
 
 func _button(parent: Container, caption: String, action: Callable) -> Button:
@@ -64,35 +37,14 @@ func _button(parent: Container, caption: String, action: Callable) -> Button:
 
 func _ready() -> void:
 	hide()
-	add_child(form)
+	add_child(editor)
+	editor.start_requested.connect(_start)
 	add_child(exercise)
 	exercise.hide()
-	form.add_theme_constant_override("separation", 10)
 	exercise.add_theme_constant_override("separation", 8)
-	link_input.placeholder_text = "貼上 YouTube 教學影片連結"
-	link_input.accessibility_name = link_input.placeholder_text
-	link_input.custom_minimum_size.y = 44
-	link_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_URL
-	form.add_child(link_input)
-	link_input.text_changed.connect(_link_changed)
-	for label in [status, question, feedback]:
+	for label in [question, feedback]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.add_theme_color_override("font_color", P.INK)
-	form.add_child(status)
-	var choices := HFlowContainer.new()
-	form.add_child(choices)
-	_button(choices, "用範例連結", func():
-		link_input.text = EXAMPLE_URL
-		_link_changed(EXAMPLE_URL)
-	)
-	var group := ButtonGroup.new()
-	for i in TOPICS.size():
-		var key := _button(choices, TOPICS[i], _choose.bind(i))
-		key.toggle_mode = true
-		key.button_group = group
-		topic_keys.append(key)
-	start_button = _button(choices, "開始練習", _start)
-	_link_changed("")
 	question.add_theme_font_size_override("font_size", 20)
 	exercise.add_child(question)
 	exercise.add_child(feedback)
@@ -108,8 +60,8 @@ func _ready() -> void:
 	exercise.add_child(actions)
 	_button(actions, "試聽琶音", _listen)
 	_button(actions, "下一題", _next)
-	_button(actions, "開啟原影片", func(): OS.shell_open(video_url))
-	_button(actions, "更換連結或主題", _edit)
+	_button(actions, "開啟原影片", _open_video)
+	_button(actions, "修改練習或換影片", _edit)
 	for timer in [demo, advance]:
 		timer.one_shot = true
 		add_child(timer)
@@ -118,48 +70,46 @@ func _ready() -> void:
 
 
 func set_active(value: bool) -> void:
-	if visible and not value:
+	if not value and visible:
 		_stop()
 	visible = value
-	if value and exercise.visible and step == shape.size():
+	if lesson_inversions and playing.get("mode") == "inversion":
+		lesson_inversions.set_active(value)
+	if value and exercise.visible and not shape.is_empty() and step == shape.size():
 		advance.start(1.6)
 
 
-func _link_changed(value: String) -> void:
-	video_url = canonical_url(value)
-	topic = -1
-	for key in topic_keys:
-		key.set_pressed_no_signal(false)
-		key.disabled = video_url.is_empty()
-	start_button.disabled = true
-	if value.strip_edges().is_empty():
-		status.text = "貼上連結，再選這次想練的主題。"
-	elif video_url.is_empty():
-		status.text = "請貼單支影片的 YouTube 或 youtu.be 網址。"
-	elif video_url == EXAMPLE_URL:
-		status.text = "The Donut Doctor 的琶音教學 · 選擇要練的大三或小三和弦。"
+func _start(config: Dictionary) -> void:
+	_stop()
+	playing = config.duplicate()
+	editor.hide()
+	if playing.mode == "inversion":
+		if not lesson_inversions:
+			lesson_inversions = InversionPractice.new()
+			lesson_inversions.tone_player = tone_player
+			lesson_inversions.mono_font = mono_font
+			add_child(lesson_inversions)
+			lesson_inversions.lesson_edit_requested.connect(_edit)
+			_button(lesson_inversions.screen_actions, "開啟原影片", _open_video)
+		lesson_inversions.start_lesson(playing)
 	else:
-		status.text = "選擇主題，產生遊戲原創的指板練習。"
+		exercise.show()
+		question_index = 0
+		_load_question()
 
 
-func _choose(index: int) -> void:
-	topic = index
-	start_button.disabled = video_url.is_empty()
-
-
-func _start() -> void:
-	if topic < 0 or video_url.is_empty():
-		return
-	form.hide()
-	exercise.show()
-	question_index = 0
-	_load_question()
+func _open_video() -> void:
+	if playing.has("url"):
+		OS.shell_open(playing.url)
 
 
 func _edit() -> void:
 	_stop()
+	if lesson_inversions:
+		lesson_inversions.set_active(false)
+	playing.clear()
 	exercise.hide()
-	form.show()
+	editor.show()
 
 
 func _stop() -> void:
@@ -178,9 +128,10 @@ func _next() -> void:
 func _load_question() -> void:
 	_stop()
 	step = 0
-	var first := question_index % 4 + 1
+	var first := (int(playing.first) - 1 + question_index) % 4 + 1
 	@warning_ignore("integer_division")
-	var root_pc := (question_index / 4 * 7) % 12
+	var root_pc := (int(playing.root) + question_index / 4 * 7) % 12
+	var topic: int = playing.kind
 	names = Chords.note_names(topic, root_pc)
 	# Choose an ascending root–third–fifth voicing on successive strings.
 	shape = []
