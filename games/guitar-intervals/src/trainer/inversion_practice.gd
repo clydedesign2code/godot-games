@@ -357,6 +357,7 @@ func set_active(value: bool) -> void:
 		return
 	active = value
 	if not active:
+		board.set_position_feedback(NO_POSITION, "")
 		advance.stop()
 		tone_player.stop()
 	visible = value
@@ -525,6 +526,7 @@ func _set_display_mode(index: int) -> void:
 
 
 func _set_feedback(value: String, color: Color) -> void:
+	board.set_position_feedback(NO_POSITION, "")
 	rejected_selection.clear()
 	feedback_pattern = value
 	_refresh_feedback()
@@ -533,7 +535,9 @@ func _set_feedback(value: String, color: Color) -> void:
 
 func _refresh_feedback() -> void:
 	if not rejected_selection.is_empty():
-		feedback.text = _selection_error(last_position, rejected_selection)
+		var reason := _selection_error(last_position, rejected_selection)
+		board.set_position_feedback(last_position, reason.brief)
+		feedback.text = reason.detail
 	elif feedback_pattern.contains("{bass}"):
 		feedback.text = feedback_pattern.replace("{bass}", _pitch_caption(root_pc + int(tones[inversion])))
 	else:
@@ -570,28 +574,54 @@ func _pitch_caption(midi: int) -> String:
 	return " / ".join(_pitch_labels(midi))
 
 
-func _selection_error(position: Vector2i, proposed: Array[Vector2i]) -> String:
+func _selection_error(position: Vector2i, proposed: Array[Vector2i]) -> Dictionary[String, String]:
 	var degree := _tone_index(position)
 	var clicked := _pitch_caption(Theory.midi(position))
 	if degree < 0:
-		return "%s 不在本題的組成音裡，請再試一品。" % clicked
+		return {
+			"brief": "%s 不在和弦裡" % clicked,
+			"detail": "%s 不在本題的組成音裡，請再試一品。" % clicked,
+		}
 	if string_count == 3 and tones.size() == 4 and degree == 2:
-		return "三弦配置省略五度 %s，請選根音、三度或%s。" % [clicked, Inversions.degree_name(chord_index, 3)]
+		return {
+			"brief": "這個三音按法省略五度 %s" % names[degree],
+			"detail": "三弦配置省略五度 %s，請選根音、三度或%s。" % [clicked, Inversions.degree_name(chord_index, 3)],
+		}
 	var lowest := position
 	var frets: Array[int] = []
+	var occupied_rows: Array[int] = []
 	for other in proposed:
+		occupied_rows.append(other.x)
 		if other != position and _tone_index(other) == degree and string_count <= tones.size():
-			return "%d 弦已選了 %s。每個組成音各用一次，試試其他和弦音。" % [other.x + 1, clicked]
+			return {
+				"brief": "第 %d 弦已選了 %s" % [other.x + 1, names[degree]],
+				"detail": "%d 弦已選了 %s。每個組成音各用一次，試試其他和弦音。" % [other.x + 1, clicked],
+			}
 		if Theory.midi(other) < Theory.midi(lowest):
 			lowest = other
 		if other.y > 0:
 			frets.append(other.y)
-	if proposed.size() == string_count and _tone_index(lowest) != inversion:
-		return "這組指法的最低音是 %s。%s的最低音要是 %s（%s）。" % [
-			_pitch_caption(Theory.midi(lowest)), INVERSION_NAMES[inversion], _pitch_caption(root_pc + int(tones[inversion])), Inversions.degree_name(chord_index, inversion)]
+	var bass := names[inversion]
+	var bass_caption := _pitch_caption(root_pc + int(tones[inversion]))
+	# Once every unused string starts above this pitch, later choices cannot change the bass.
+	var could_add_lower: bool = board.active_rows.any(func(row: int) -> bool:
+		return row not in occupied_rows and Theory.OPEN_MIDI[row] < Theory.midi(lowest)
+	)
+	if not could_add_lower and _tone_index(lowest) != inversion:
+		return {
+			"brief": "%s 會是最低音，本題需 %s" % [names[_tone_index(lowest)], bass],
+			"detail": "%s 是和弦音，但這組指法的最低音會是 %s。%s的最低音要是 %s（%s）。" % [
+				clicked, _pitch_caption(Theory.midi(lowest)), INVERSION_NAMES[inversion], bass_caption, Inversions.degree_name(chord_index, inversion)],
+		}
 	if not frets.is_empty() and int(frets.max()) - int(frets.min()) > Theory.LOCAL_RADIUS:
-		return "目前要按 %d 到 %d 品，超過 4 品的跨度。試試同音的另一個位置。" % [frets.min(), frets.max()]
-	return "%s 是和弦音，但這個位置無法與其他弦組成最低音為 %s 的完整指法。" % [clicked, _pitch_caption(root_pc + int(tones[inversion]))]
+		return {
+			"brief": "%d 到 %d 品超過 4 品跨度" % [frets.min(), frets.max()],
+			"detail": "目前要按 %d 到 %d 品，超過 4 品的跨度。試試同音的另一個位置。" % [frets.min(), frets.max()],
+		}
+	return {
+		"brief": "%s 是和弦音，這裡配不出 %s 低音的指法" % [names[degree], bass],
+		"detail": "%s 是和弦音，但這個位置無法與其他弦組成最低音為 %s 的完整指法。" % [clicked, bass_caption],
+	}
 
 
 func _select_position(position: Vector2i) -> void:
@@ -600,6 +630,7 @@ func _select_position(position: Vector2i) -> void:
 	if is_practicing and not board.active_rows.has(position.x):
 		if not complete and not revealed:
 			_set_feedback("本題使用 %s。請點亮起的弦。" % string_group_label, P.INFO)
+			board.set_position_feedback(position, "本題使用第 %d 至 %d 弦" % [first_string, first_string + string_count - 1])
 		return
 	last_position = position
 	_play([position], true)

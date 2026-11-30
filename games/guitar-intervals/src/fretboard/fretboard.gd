@@ -12,6 +12,9 @@ const MINT := P.ROOT
 const GOLD := P.TARGET
 const BLUE := P.FIFTH
 const RED := P.ERROR
+const FEEDBACK_FILL := Color("ffdbca")
+const FEEDBACK_SIZE := 15
+const FEEDBACK_WRAP := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 
 var root := Vector2i(4, 3)
 var nearby: bool = true
@@ -32,6 +35,9 @@ var read_quiz: bool = false
 var quiz_target := Vector2i(-1, -1)
 const RIGHT_MARGIN := 8.0
 const MIN_FRET_WIDTH := 50.0
+var feedback_position := Vector2i(-1, -1)
+var feedback_message := ""
+var feedback_style := P.panel(FEEDBACK_FILL, P.ROOT, 5, 0)
 var last_focused_fret := 0 # Zero shows the complete neck.
 var single_bank_height := 300.0
 
@@ -47,6 +53,20 @@ func _ready() -> void:
 	)
 	resized.connect(_update_layout)
 	_update_layout()
+
+
+func set_position_feedback(position: Vector2i, message: String) -> void:
+	if feedback_position == position and feedback_message == message:
+		return
+	feedback_position = position
+	feedback_message = message
+	set_notify_transform(not message.is_empty())
+	queue_redraw()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED and not feedback_message.is_empty():
+		queue_redraw()
 
 
 func focus_voicing(positions: Array) -> void:
@@ -168,6 +188,7 @@ func _draw() -> void:
 		_draw_bank(first, mini(first + columns - 1, _last_fret()))
 	_draw_notes()
 	_draw_finger_labels()
+	_draw_position_feedback()
 
 
 func _draw_bank(first: int, last: int) -> void:
@@ -306,3 +327,47 @@ func _draw_finger_labels() -> void:
 		badge.position.x = clampf(badge.position.x, 1, size.x - width - 1)
 		draw_rect(badge, P.SCREEN)
 		_text(badge.position + Vector2(4, 15), caption, INK, 13)
+
+
+func _feedback_rect() -> Rect2:
+	if feedback_message.is_empty() or not Theory.is_position_valid(feedback_position):
+		return Rect2()
+	var center := cell_center(feedback_position)
+	var visible_area := Rect2(Vector2.ZERO, size).intersection(get_global_transform_with_canvas().affine_inverse() * get_viewport_rect())
+	var parent := get_parent_control()
+	while parent:
+		if parent.clip_contents:
+			visible_area = visible_area.intersection(get_global_transform().affine_inverse() * parent.get_global_rect())
+		parent = parent.get_parent_control()
+	visible_area = visible_area.grow(-4)
+	if not visible_area.grow(22).has_point(center) or visible_area.size.x < 32 or visible_area.size.y < 30:
+		return Rect2()
+
+	var font := get_theme_font("font")
+	var width := minf(ceilf(font.get_string_size(feedback_message, HORIZONTAL_ALIGNMENT_LEFT, -1, FEEDBACK_SIZE).x) + 20, minf(280, visible_area.size.x))
+	var height := ceilf(font.get_multiline_string_size(feedback_message, HORIZONTAL_ALIGNMENT_LEFT, width - 20, FEEDBACK_SIZE, -1, FEEDBACK_WRAP).y) + 12
+	var origin := center + Vector2(27, -height * 0.5)
+	if origin.x + width > visible_area.end.x:
+		origin.x = center.x - 27 - width
+	if origin.x < visible_area.position.x:
+		# A narrow bank may have room for the caption only above or below the note.
+		origin.x = center.x - width * 0.5
+		origin.y = center.y - 24 - height
+		if origin.y < visible_area.position.y:
+			origin.y = center.y + 24
+	origin.x = clampf(origin.x, visible_area.position.x, visible_area.end.x - width)
+	origin.y = clampf(origin.y, visible_area.position.y, maxf(visible_area.position.y, visible_area.end.y - height))
+	return Rect2(origin.round(), Vector2(width, height))
+
+
+func _draw_position_feedback() -> void:
+	var badge := _feedback_rect()
+	if not badge.has_area():
+		return
+	var center := cell_center(feedback_position)
+	var edge := center.clamp(badge.position, badge.end)
+	draw_line(center + center.direction_to(edge) * 20, edge, FEEDBACK_FILL, 2, true)
+	draw_arc(center, 20, 0, TAU, 48, FEEDBACK_FILL, 3, true)
+	draw_style_box(feedback_style, badge)
+	var font := get_theme_font("font")
+	draw_multiline_string(font, badge.position + Vector2(10, 6 + font.get_ascent(FEEDBACK_SIZE)), feedback_message, HORIZONTAL_ALIGNMENT_LEFT, badge.size.x - 20, FEEDBACK_SIZE, -1, P.INK, FEEDBACK_WRAP)

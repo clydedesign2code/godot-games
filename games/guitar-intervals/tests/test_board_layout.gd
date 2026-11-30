@@ -166,6 +166,43 @@ func check_focused() -> void:
 	check(board.last_focused_fret == 0 and board.hovered == NONE and board.tooltip_text.is_empty(), "Clearing focus restores the full neck without stale metadata")
 
 
+func check_position_feedback() -> void:
+	var message := "這個位置無法組成最低音為 E♭ 的指法"
+	for width in [710, 960, 320]:
+		await set_width(width)
+		for pos: Vector2i in [Vector2i(0, 0), Vector2i(2, 3), Vector2i(5, 15)]:
+			board.set_position_feedback(pos, message)
+			var badge: Rect2 = board._feedback_rect()
+			check(badge.has_area() and Rect2(Vector2.ZERO, board.size).encloses(badge), "Feedback fits the board at %s, width %d" % [pos, width])
+			check(not badge.grow(16).has_point(board.cell_center(pos)), "The wrong note stays visible next to its explanation")
+	board.set_position_feedback(Vector2i(1, 0), "請用第 2 到 5 弦")
+	var inside_badge: Vector2 = board._feedback_rect().get_center()
+	var underneath: Vector2i = board._position_at(inside_badge)
+	check(Theory.is_position_valid(underneath), "Callout overlaps a playable string in this test")
+	check_hit(inside_badge, underneath)
+	board.set_position_feedback(NONE, "")
+	check(not board._feedback_rect().has_area(), "Clearing the feedback removes the callout")
+
+
+func check_scrolled_feedback() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(12, 40)
+	scroll.size = Vector2(410, 240)
+	root.add_child(scroll)
+	board.reparent(scroll, false)
+	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	await settle()
+	var pos := Vector2i(0, board._column_count() + 1)
+	board.set_position_feedback(pos, "這個位置無法組成最低音為 E♭ 的指法")
+	for y_in_view: int in [5, 235]:
+		scroll.scroll_vertical = roundi(board.cell_center(pos).y) - y_in_view
+		await settle()
+		var badge: Rect2 = board._feedback_rect()
+		var screen_badge: Rect2 = board.get_global_transform() * badge
+		check(badge.has_area() and scroll.get_global_rect().encloses(screen_badge), "Feedback at either scroll edge stays in view")
+	scroll.queue_free()
+
+
 func check_rendered_banks() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -204,6 +241,8 @@ func _run() -> void:
 	check(board.hovered == NONE and board.tooltip_text.is_empty(), "Changing banks clears the previous full-neck hover")
 	await check_focused()
 	await check_full(320, 3)
+	await check_position_feedback()
 	await check_rendered_banks()
+	await check_scrolled_feedback()
 	print("Board layout (%s): %d checks, %d failures" % [DisplayServer.get_name(), checks, failures])
 	quit(1 if failures else 0)

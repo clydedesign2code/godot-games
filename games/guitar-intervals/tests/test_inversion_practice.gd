@@ -224,8 +224,43 @@ func _run() -> void:
 	await check_sus_and_sixth_lookup()
 	await check_five_strings()
 	await check_selector_layout()
+	await check_local_rejection()
 	print("Chord explorer: %d checks, %d failures" % [checks, failures])
 	quit(int(failures > 0))
+
+
+func check_local_rejection() -> void:
+	root.size = Vector2i(1360, 900)
+	await frames()
+	await click(page.count_buttons[1])
+	await click(page.string_group_buttons[1])
+	await click(page.quality_buttons[6])
+	await click(page.inversion_buttons[1])
+	await click(page.practice_button)
+	var errors: int = page.mistakes
+	await pick(5, 1)
+	check(page.board.feedback_position == Vector2i(4, 1) and page.board.feedback_message.contains("B♭ 會是最低音") and page.board.feedback_message.contains("E♭"), "Cm7/E-flat: a lone low B-flat explains the forced bass directly at the tap")
+	check(page.selection.is_empty() and page.mistakes == errors + 1 and page.feedback.text.contains("和弦音"), "The full explanation, score and previous selections agree with the local reason")
+	await pick(5, 2)
+	check(page.board.feedback_position == Vector2i(4, 2) and page.board.feedback_message.contains("不在和弦裡"), "New rejected cell replaces the previous hint")
+	await pick(6, 0)
+	check(page.board.feedback_position == Vector2i(5, 0) and page.board.feedback_message.contains("第 2 至 5 弦") and page.mistakes == errors + 2, "Group reminder is anchored to the out-of-group tap without scoring it")
+	await pick(5, 6)
+	check(page.board.feedback_message.is_empty(), "A valid partial answer clears the error")
+	await pick(4, 1)
+	check(page.board.feedback_message.contains("第 5 弦已選了 E♭"), "A doubled pitch class identifies its prior string")
+	await pick(3, 15)
+	check(page.board.feedback_message.contains("超過 4 品跨度") and page.selection == [Vector2i(4, 6)], "A rejected stretch preserves the previous valid selection")
+	await click(page.reveal_button)
+	check(page.board.feedback_message.is_empty(), "Revealing the grip clears the hint")
+	await click(page.back_button)
+	await click(page.count_buttons[0])
+	await click(page.practice_button)
+	await pick(3, 0)
+	check(page.board.feedback_message.contains("省略五度 G"), "Three-string shell explains an omitted fifth at the open string")
+	await click(page.next_button)
+	check(page.board.feedback_message.is_empty(), "Changing question removes the previous hint")
+	await click(page.back_button)
 
 
 func check_selector_layout() -> void:
