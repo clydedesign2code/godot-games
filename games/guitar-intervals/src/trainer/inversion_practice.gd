@@ -462,6 +462,7 @@ func _start_question(preferred_shape: int = 0) -> void:
 	shapes = Inversions.span_voicings(chord_index, root_pc, inversion, string_count, first_string)
 	shape_index = clampi(preferred_shape, 0, maxi(0, shapes.size() - 1))
 	board.active_rows.assign(Inversions.span_rows(string_count, first_string))
+	board.audition_all_rows = not is_practicing
 	var numbers := PackedStringArray()
 	for i in range(first_string, first_string + string_count):
 		numbers.append(str(i))
@@ -596,8 +597,8 @@ func _selection_error(position: Vector2i, proposed: Array[Vector2i]) -> String:
 func _select_position(position: Vector2i) -> void:
 	if not active or not Theory.is_position_valid(position):
 		return
-	if not board.active_rows.has(position.x) and (is_practicing or position.y != 0):
-		if is_practicing and not complete and not revealed:
+	if is_practicing and not board.active_rows.has(position.x):
+		if not complete and not revealed:
 			_set_feedback("本題使用 %s。請點亮起的弦。" % string_group_label, P.INFO)
 		return
 	last_position = position
@@ -730,7 +731,6 @@ func _refresh() -> void:
 		var color := P.ROOT if Theory.midi(position) == bass_midi else P.TARGET
 		board.markers[position] = {"text": board.note_labels[position], "color": color}
 	board.queue_redraw()
-	board.focus_voicing(shapes[shape_index] if not is_practicing and not shapes.is_empty() else [])
 	var showing_shape := (complete or revealed) and not shapes.is_empty()
 	finger_toggle.disabled = not showing_shape
 	var fingers: Array[int] = []

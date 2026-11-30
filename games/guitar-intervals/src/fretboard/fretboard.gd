@@ -25,7 +25,8 @@ var named_positions: Array[Vector2i] = [] # Keep labels after the sound ends.
 var note_labels: Dictionary = {} # Primary label for each selected or revealed position.
 var finger_labels: Dictionary[Vector2i, String] = {}
 var secondary_labels: Dictionary = {} # Optional second line inside the same circle.
-var active_rows: Array[int] = [] # Empty enables the whole fretboard.
+var active_rows: Array[int] = [] # Strings in the displayed chord or exercise.
+var audition_all_rows := false
 var listening_target := Vector2i(-1, -1)
 var read_quiz: bool = false
 var quiz_target := Vector2i(-1, -1)
@@ -134,7 +135,7 @@ func _gui_input(event: InputEvent) -> void:
 		if Theory.is_position_valid(hovered):
 			tooltip_text = "%d 弦 · 空弦" % (hovered.x + 1) if hovered.y == 0 else "%d 弦 · 第 %d 品" % [hovered.x + 1, hovered.y]
 			if not active_rows.is_empty() and not active_rows.has(hovered.x):
-				tooltip_text += " · 此弦組範圍外"
+				tooltip_text += " · 弦組外，可試聽" if audition_all_rows else " · 此弦組範圍外"
 			elif not active_rows.is_empty() and not conceal_answers:
 				tooltip_text += " · " + str(note_labels.get(hovered, Theory.pitch_class_name(hovered)))
 				if secondary_labels.has(hovered):
@@ -229,7 +230,7 @@ func _draw_headstock(top: float, bottom: float) -> void:
 func _draw_notes() -> void:
 	for string_index in range(6):
 		var active_string := active_rows.is_empty() or active_rows.has(string_index)
-		if not active_string:
+		if not active_string and not audition_all_rows:
 			continue
 		for fret in range(_last_fret() + 1):
 			var position := Vector2i(string_index, fret)

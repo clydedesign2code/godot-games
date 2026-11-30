@@ -181,7 +181,44 @@ func _run() -> void:
 	app.root_position = original_root
 	app._reset_question()
 	await capture("04-multiselect-final")
+	await check_touch_interval_dock()
 	app.queue_free()
 	await frames()
 	print("MULTISELECT RESULT: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+
+func check_touch_interval_dock() -> void:
+	app.selected_intervals.assign([4])
+	app.interval_index = 4
+	app.nearby = false
+	app._reset_question()
+	for viewport_size: Vector2i in [Vector2i(390,844), Vector2i(768,1024), Vector2i(820,1180), Vector2i(1024,768), Vector2i(1180,820), Vector2i(1194,834)]:
+		root.size = viewport_size
+		await frames()
+		check(app.interval_dock.is_visible_in_tree() and not app.keypad.visible, "Touch lookup has one always-visible interval selector at %s" % viewport_size)
+		for key: Button in app.interval_buttons:
+			var rect := key.get_global_rect()
+			check(app.interval_dock.get_global_rect().encloses(rect) and rect.end.x <= viewport_size.x and rect.end.y <= viewport_size.y and rect.size.x >= 44, "Each touch key fits the viewport and dock")
+		# Reach a high fret, then add and remove its interval without moving the bank.
+		var high_minor_third := Vector2i(3, 13)
+		var high_major_third := Vector2i(3, 14)
+		var center: Vector2 = app.board.global_position + app.board.cell_center(high_minor_third)
+		app.page_scroll.scroll_vertical += maxi(0, roundi(center.y - app.page_scroll.size.y * 0.5))
+		await frames()
+		center = app.board.global_position + app.board.cell_center(high_minor_third)
+		check(app.page_scroll.get_global_rect().has_point(center), "High fret is visible before editing the lookup set")
+		var offset: int = app.page_scroll.scroll_vertical
+		var saved_root: Vector2i = app.root_position
+		await click(app.interval_buttons[3])
+		check(app.board.markers.has(high_minor_third) and app.board.markers.has(high_major_third), "Minor and major thirds light up together")
+		check(app.page_scroll.scroll_vertical == offset and app.root_position == saved_root and app.board.global_position + app.board.cell_center(high_minor_third) == center, "Editing selection keeps bank at %s: scroll %d → %d, point %s → %s" % [viewport_size, offset, app.page_scroll.scroll_vertical, center, app.board.global_position + app.board.cell_center(high_minor_third)])
+		await click(app.interval_buttons[3])
+		check(not app.board.markers.has(high_minor_third) and app.board.markers.has(high_major_third), "Touch deselection removes only the corresponding notes")
+		app.page_scroll.scroll_vertical = 0
+	await click(app.practice_nav_button)
+	check(not app.interval_dock.visible and app.keypad.visible, "Practice uses its own keypad")
+	await click(app.mode_buttons[0])
+	root.size = Vector2i(1360, 900)
+	await frames()
+	check(not app.interval_dock.visible and app.interval_choices.get_parent() == app.keypad_content and app.interval_buttons[4].button_pressed, "Desktop lookup restores its original keypad and selection")

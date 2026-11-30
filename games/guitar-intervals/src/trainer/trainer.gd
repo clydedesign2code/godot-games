@@ -59,6 +59,10 @@ var header: BoxContainer
 var tuning: Label
 var scope_note: Label
 var lookup_actions: HFlowContainer
+var interval_dock: PanelContainer
+var dock_content: VBoxContainer
+var keypad: PanelContainer
+var keypad_content: VBoxContainer
 var interval_choices: HFlowContainer
 var chord_choices: VBoxContainer
 var chord_sections: Array[HFlowContainer] = []
@@ -220,10 +224,20 @@ func _build_ui() -> void:
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
+	var viewport_stack := VBoxContainer.new()
+	viewport_stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	viewport_stack.add_theme_constant_override("separation", 0)
+	add_child(viewport_stack)
 	page_scroll = ScrollContainer.new()
-	page_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(page_scroll)
+	viewport_stack.add_child(page_scroll)
+	interval_dock = PanelContainer.new()
+	interval_dock.hide()
+	interval_dock.add_theme_stylebox_override("panel", P.panel(P.CASE, P.LINE, 3, 8))
+	viewport_stack.add_child(interval_dock)
+	dock_content = VBoxContainer.new()
+	interval_dock.add_child(dock_content)
 	page_margins = MarginContainer.new()
 	page_margins.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page_scroll.add_child(page_margins)
@@ -343,11 +357,11 @@ func _build_ui() -> void:
 	var board_note := _label("1 弦在上方 · 6 弦在下方   /   G → B：4 半音，其餘相鄰弦：5 半音", 11, P.SCREEN_MUTED)
 	board_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	board_content.add_child(board_note)
-	var keypad := PanelContainer.new()
+	keypad = PanelContainer.new()
 	keypad.custom_minimum_size.x = 264
 	keypad.add_theme_stylebox_override("panel", P.panel(Color("e1e5d9"), P.LINE, 5, 12))
 	instrument_body.add_child(keypad)
-	var keypad_content := VBoxContainer.new()
+	keypad_content = VBoxContainer.new()
 	keypad_content.add_theme_constant_override("separation", 8)
 	keypad.add_child(keypad_content)
 	choice_label = _mono("", 12, P.INK)
@@ -457,6 +471,28 @@ func _update_instrument_layout() -> void:
 		var margin := 6 if size.x < 650 else 16
 		for edge in ["left", "right", "top", "bottom"]:
 			page_margins.add_theme_constant_override("margin_" + edge, margin)
+		_update_interval_dock()
+
+
+func _update_interval_dock() -> void:
+	var docked := mode == 0 and size.x <= 1200.0
+	var parent: VBoxContainer = dock_content if docked else keypad_content
+	if interval_choices.get_parent() != parent:
+		choice_label.reparent(parent, false)
+		interval_choices.reparent(parent, false)
+		parent.move_child(choice_label, 0)
+		parent.move_child(interval_choices, 1)
+	interval_dock.visible = docked
+	page_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE if docked else ScrollContainer.SCROLL_MODE_AUTO
+	keypad.visible = not docked
+	var columns := 12 if size.x >= 740 else 6
+	var gap := 4 if docked else 6
+	interval_choices.add_theme_constant_override("h_separation", gap)
+	interval_choices.add_theme_constant_override("v_separation", gap)
+	var key_width := floorf((size.x - 16 - (columns - 1) * gap) / columns) if docked else 112.0
+	for key: IntervalKey in interval_buttons:
+		key.set_compact(docked)
+		key.custom_minimum_size = Vector2(key_width, 48)
 
 
 func _navigate(value: int) -> void:
@@ -513,6 +549,7 @@ func _set_mode(value: int) -> void:
 	for index in range(mode_buttons.size()):
 		mode_buttons[index].set_pressed_no_signal(index == mode)
 	page_scroll.scroll_vertical = 0
+	_update_interval_dock()
 	if mode >= 3:
 		return
 	_reset_question()
