@@ -37,6 +37,8 @@ var choices := HFlowContainer.new()
 var mode_keys := {}
 var field_keys := {}
 var reset_button := Button.new()
+var _web_paste: JavaScriptObject
+var _web_shortcut: JavaScriptObject
 
 
 func _ready() -> void:
@@ -106,6 +108,69 @@ func _ready() -> void:
 	reset_button.text = "重新套用建議"
 	_add_key(actions, reset_button, _reset)
 	_link_changed("")
+	if OS.has_feature("web"):
+		var window := JavaScriptBridge.get_interface("window")
+		_web_shortcut = JavaScriptBridge.create_callback(_on_web_shortcut)
+		_web_paste = JavaScriptBridge.create_callback(_on_web_paste)
+		window.addEventListener("keydown", _web_shortcut, true)
+		window.addEventListener("paste", _web_paste, true)
+
+
+func _exit_tree() -> void:
+	if _web_paste:
+		var window := JavaScriptBridge.get_interface("window")
+		window.removeEventListener("keydown", _web_shortcut, true)
+		window.removeEventListener("paste", _web_paste, true)
+
+
+func _handles_web_input(event: JavaScriptObject) -> bool:
+	if not is_visible_in_tree() or not (link_input.has_focus() or section_input.has_focus()):
+		return false
+	# On touch devices the browser's native input/textarea already forwards its
+	# complete value and caret to Godot. The desktop IME div only forwards composition.
+	var element = event.target
+	return element != null and (element.tagName in ["CANVAS", "BODY"] or element.isContentEditable == true)
+
+
+func _on_web_shortcut(args: Array) -> void:
+	var event: JavaScriptObject = args[0]
+	if not _handles_web_input(event) or event.altKey or not (event.metaKey or event.ctrlKey):
+		return
+	match str(event.key).to_lower():
+		"v":
+			# Allow the browser to deliver the real paste event. The engine's V
+			# handler can otherwise paste its previous asynchronous clipboard value.
+			event.stopImmediatePropagation()
+		"a":
+			event.stopImmediatePropagation()
+			event.preventDefault()
+			if link_input.has_focus():
+				link_input.select_all()
+			else:
+				section_input.select_all()
+
+
+func _on_web_paste(args: Array) -> void:
+	var event: JavaScriptObject = args[0]
+	if not _handles_web_input(event) or event.clipboardData == null:
+		return
+	var pasted: String = event.clipboardData.getData("text/plain")
+	if pasted.is_empty():
+		return
+	event.preventDefault()
+	event.stopImmediatePropagation()
+	if link_input.has_focus():
+		var single_line := pasted.replace("\r", "").replace("\n", "")
+		var caret := link_input.caret_column
+		if link_input.has_selection():
+			caret = link_input.get_selection_from_column()
+			link_input.delete_text(caret, link_input.get_selection_to_column())
+			link_input.deselect()
+			link_input.caret_column = caret
+		link_input.insert_text_at_caret(single_line)
+		link_input.text_changed.emit(link_input.text)
+	else:
+		section_input.insert_text_at_caret(pasted.replace("\r\n", "\n").replace("\r", "\n"))
 
 
 func _add_label(parent: Control, label: Label) -> void:
