@@ -1,0 +1,28 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+  ok team health
+  ok hit accepted
+  ok hit grace
+  ok death becomes immediately playable spirit
+  ok ghost collision mask
+  ok possession acquired
+  ok ownership bilateral
+  ok exclusive ownership
+  ok possession aims without moving
+  ok starts winding
+  ok telegraph before push
+  ok push releases ownership
+  ok attribution and cooldown
+  ok global cooldown blocks immediate re-possession
+  ok next owner after cooldown
+  ok possession expires
+  ok respawn releases ownership
+  ok carry bookkeeping and bilateral collision exclusion
+  ok death drops held item and removes both exclusions
+  ok delivery clears ownership/collision
+  ok delivered prop cannot be stolen
+  ok acquire before owner removal
+  ok owner removal releases prop
+  ok shove moves but cannot tunnel through wall
+  ok one shove event per completed windup
+PASS couch-town party-entities (25 checks)

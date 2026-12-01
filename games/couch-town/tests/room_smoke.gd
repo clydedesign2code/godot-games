@@ -21,6 +21,7 @@ func _run() -> void:
 	await _frames(10)
 	hero = rooms.hero
 	_expect(hero.form == Player.Form.TAOIST and hero.talismans == Player.TALISMANS, "You start as the Taoist hero with talismans")
+	_expect(Rules.mode == Rules.Mode.ROOMS and not Rules.change_key, "Room mode: nobody can change form with the change key")
 	_expect(rooms.lives == 3 and rooms.room == 0, "Three lives, room 1")
 	_expect(rooms.room_monsters_left() == 1, "Room 1 has one jiangshi")
 	_expect(rooms.gate_closed(363.0) and rooms.gate_closed(726.0), "Barricades block the way east")

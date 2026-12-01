@@ -1,0 +1,76 @@
+[
+  {
+    "suite": "StreetCafeSmoke",
+    "exit": 0,
+    "seconds": 1.43,
+    "checks": 66,
+    "passed": true,
+    "failures": [],
+    "warnings": []
+  },
+  {
+    "suite": "NpcSmoke",
+    "exit": 0,
+    "seconds": 1.23,
+    "checks": 30,
+    "passed": true,
+    "failures": [],
+    "warnings": []
+  },
+  {
+    "suite": "TownSmoke",
+    "exit": 0,
+    "seconds": 0.91,
+    "checks": 38,
+    "passed": true,
+    "failures": [],
+    "warnings": []
+  },
+  {
+    "suite": "NightSmoke",
+    "exit": 0,
+    "seconds": 1.21,
+    "checks": 24,
+    "passed": true,
+    "failures": [],
+    "warnings": [
+      "WARNING: ObjectDB instances leaked at exit (run with --verbose for details)."
+    ]
+  },
+  {
+    "suite": "RoomSmoke",
+    "exit": 0,
+    "seconds": 1.19,
+    "checks": 22,
+    "passed": true,
+    "failures": [],
+    "warnings": []
+  },
+  {
+    "suite": "CoffinSmoke",
+    "exit": 0,
+    "seconds": 0.82,
+    "checks": 26,
+    "passed": true,
+    "failures": [],
+    "warnings": []
+  },
+  {
+    "suite": "FighterSmoke",
+    "exit": 0,
+    "seconds": 1.1,
+    "checks": 28,
+    "passed": true,
+    "failures": [],
+    "warnings": []
+  },
+  {
+    "suite": "SystemSmoke",
+    "exit": 0,
+    "seconds": 0.61,
+    "checks": 33,
+    "passed": true,
+    "failures": [],
+    "warnings": []
+  }
+]

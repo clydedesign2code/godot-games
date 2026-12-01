@@ -1,0 +1,25 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+  ok   You start as the Taoist hero with talismans
+  ok   Room mode: nobody can change form with the change key
+  ok   Three lives, room 1
+  ok   Room 1 has one jiangshi
+  ok   Barricades block the way east
+  ok   Camera is locked to room 1
+  ok   The barricade stops you (x=355)
+  ok   Talisman freezes the room's jiangshi
+  ok   Ten sword hits cut it down
+  ok   Room cleared: the barricade opens
+  ok   Walking east enters room 2
+  ok   The barricade closes behind you
+  ok   Camera locks onto room 2
+  ok   Room 2 has two jiangshi
+  ok   Getting caught by a jiangshi costs a life
+  ok   F2: P2 joins as a jiangshi
+  ok   P2 catches the hero: roles swap
+  ok   P2 is now the Taoist, P1 the jiangshi
+  ok   Back to solo: P1 is the hero again
+  ok   Room 3 has three jiangshi
+  ok   Last room cleared: go to the temple
+  ok   Reaching the temple incense wins
+PASS couch-town room_smoke

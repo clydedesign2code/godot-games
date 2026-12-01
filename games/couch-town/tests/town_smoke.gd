@@ -145,10 +145,19 @@ func _run() -> void:
 	await _tap("p1_interact")
 	_expect(t3.is_frozen(), "Talisman on the forehead freezes the jiangshi")
 	_expect(p1.talismans == Player.TALISMANS - 1, "Using a talisman spends one")
+	# 劍擊會撕破符並擊退，測十刀門檻時每刀重新靠近；AI 不另行追逐干擾。
+	b3.active = false
+	b3.release()
 	for k in range(9):
+		_teleport(p1, t3.global_position + Vector2(-14, 0))
+		p1.facing = Vector2.RIGHT
 		await _tap("p1_transform")
 		await _frames(18)
+		if k == 0:
+			_expect(not t3.is_frozen(), "The first sword hit breaks the talisman restraint")
 	_expect(t3.hp == 1 and not t3.dead, "Nine sword hits are not enough (hp %d)" % t3.hp)
+	_teleport(p1, t3.global_position + Vector2(-14, 0))
+	p1.facing = Vector2.RIGHT
 	await _tap("p1_transform")
 	await _frames(18)
 	_expect(t3.dead, "The tenth sword hit fells the jiangshi")

@@ -1,9 +1,10 @@
 class_name Player
 extends CharacterBody2D
 
-## 同屏玩家：俯視八方向走動、在椅子旁按互動坐下／站起、按變身鍵切換型態。
-## 型態：人類 → 殭屍（跳著走、雙臂平舉）→ 狼人（駝背、跑得快）→ 人類。變身時冒一團煙、短暫停住。
-## 道士：在宮廟香爐前按互動上香才會變（全鎮同時只能有一位）；道士按變身鍵改成揮桃木劍，再到香爐前按互動變回人。
+## 鎮上的一個角色（真人玩家、AI 朋友、鎮民都是這個）：俯視八方向走動、互動、憋氣。
+## 型態：人類、殭屍（跳著走）、狼人（跑得快）、道士（上香才會變，全鎮只能一位；變身鍵＝揮桃木劍）、
+## 醉拳師傅（喝酒才會變，會退；變身鍵＝出拳）。哪些事在哪種玩法可以做，寫在 Rules（規則表）。
+## 互動的東西（香爐、符咒桌、酒甕、棺材、被貼符的殭屍）都走同一套介面，見 nearest_interactable()。
 ## 原點在腳底；外觀由 PlayerPuppet 依關節角度畫出；移動受 SharedCamera 牽制，兩人永遠同框。
 
 signal sat_down(player: Player, seat: Seat)
@@ -17,7 +18,7 @@ signal infected(player: Player)
 signal revived(player: Player)
 
 enum State { WALK, SIT }
-enum Form { HUMAN, JIANGSHI, WEREWOLF, TAOIST }
+enum Form { HUMAN, JIANGSHI, WEREWOLF, TAOIST, FIGHTER }
 
 ## 1、2 是玩家；3 以後是鎮民（一定由 AI 控制）。
 @export_range(1, 9) var player_index := 1
@@ -37,7 +38,13 @@ enum Form { HUMAN, JIANGSHI, WEREWOLF, TAOIST }
 @export var knockback_speed := 150.0
 
 const HOP_AIR := 0.65   # 跳躍週期裡在空中的比例
-const FORM_NAMES := ["human", "jiangshi", "werewolf", "taoist"]
+const FORM_NAMES := ["human", "jiangshi", "werewolf", "taoist", "fighter"]
+## 醉拳師傅（用戶）：在咖啡廳喝了酒就打醉拳——能把殭屍打退、打倒，但殺不死；要被咬三下才會感染。
+const DRUNK_TIME := 45.0
+const PUNCH_TIME := 0.36
+const KNOCKDOWN_HITS := 3
+const KNOCKDOWN_TIME := 3.5
+const FIGHTER_BITES := 3
 const SWING_TIME := 0.32
 const RITUAL_TIME := 0.6
 ## 殭屍要被桃木劍砍幾刀才會死（用戶指定先 10 刀）。
@@ -45,15 +52,16 @@ const JIANGSHI_HP := 10
 ## 道士最多帶幾張符咒（用戶：一開始帶五張，用完去宮廟的符咒桌補）；貼在殭屍額頭可以把它定住。
 const TALISMANS := 5
 @export var freeze_time := 15.0
+## 劍擊撕破定身符後的短暫免疫，避免立即連續定住。
+const RESEAL_IMMUNITY := 2.0
 @export var sword_reach := 18.0
 ## 憋氣（對付殭屍）：按住憋氣鍵時站著不動，殭屍感覺不到你。每個人能憋多久不一樣，在這個範圍內隨機。
 @export var breath_range := Vector2(4.0, 9.0)
 ## 被殭屍碰到後，多久會異變（秒，隨機）。
 @export var infect_time := Vector2(8.0, 20.0)
 
-## 全鎮規則：殭屍碰到「真人玩家」也會感染嗎？自由小鎮＝否（彈開＋嚇住）；夜晚回合＝是。
-## AI 控制的人（鎮民、AI 朋友）不受這個影響，一律會被感染。
-static var infect_players := false
+## 變身鍵要按住這麼久才會變（避免不小心點到）；哪種玩法能用變身鍵見 Rules.change_key。
+const CHANGE_HOLD := 0.5
 
 var state: State = State.WALK
 var form: Form = Form.HUMAN
@@ -84,11 +92,24 @@ var _transform_left := 0.0
 var _stun_left := 0.0
 var _swing_left := 0.0
 var _ritual_left := 0.0
+var _ritual_pose := "bow"
+var _drunk_left := 0.0
+var _punch_left := 0.0
+var _punch_hit := false
+var _knocked_left := 0.0
+var _knock_count := 0
+## 被打倒時往哪邊倒（1 = 頭朝右，-1 = 頭朝左）。
+var _knock_side := 1.0
+var _change_hold := 0.0
+var _change_need_release := false
+## 醉拳師傅被咬了幾下（滿三下才開始感染）。
+var bites := 0
 var _hint_thing: Node2D = null
 var hp := JIANGSHI_HP
 var talismans := 0
 var dead := false
 var _frozen_left := 0.0
+var _seal_immunity := 0.0
 var _push_left := 0.0
 var _spark_t := 0.0
 var _dead_t := 0.0
@@ -146,7 +167,10 @@ func _physics_process(delta: float) -> void:
 		_camera = get_tree().get_first_node_in_group("shared_camera") as SharedCamera
 	_spark_t = maxf(0.0, _spark_t - delta)
 	_bite_cooldown = maxf(0.0, _bite_cooldown - delta)
+	_seal_immunity = maxf(0.0, _seal_immunity - delta)
 	_tick_infection(delta)
+	if form == Form.FIGHTER and _transform_left <= 0.0 and not dead:
+		_drunk_left = maxf(0.0, _drunk_left - delta)
 	if dead:
 		_dead_t = maxf(0.0, _dead_t - delta)
 		modulate.a = clampf(_dead_t / 1.2, 0.0, 1.0)
@@ -159,12 +183,21 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2.ZERO
 		queue_redraw()
 		return
+	if _knocked_left > 0.0:
+		# 被醉拳打倒在地：躺一下才爬得起來
+		_knocked_left = maxf(0.0, _knocked_left - delta)
+		velocity = Vector2.ZERO
+		queue_redraw()
+		return
 	if _push_left > 0.0:
 		_push_left = maxf(0.0, _push_left - delta)
 		velocity = velocity.move_toward(Vector2.ZERO, 400.0 * delta)
 		move_and_slide()
 		queue_redraw()
 		return
+	if ai_controlled or not Input.is_action_pressed(_actions["transform"]):
+		_change_hold = 0.0
+		_change_need_release = false
 	match state:
 		State.WALK:
 			if _stun_left > 0.0:
@@ -177,10 +210,14 @@ func _physics_process(delta: float) -> void:
 				if not _swing_hit and 1.0 - _swing_left / SWING_TIME >= 0.4:
 					_swing_hit = true
 					_sword_strike()
+			elif _punch_left > 0.0:
+				_update_punch(delta)
 			elif _transform_left > 0.0:
 				_update_transform(delta)
 			else:
 				_walk(delta)
+			if form == Form.FIGHTER and _drunk_left <= 0.0 and _stun_left <= 0.0 and _ritual_left <= 0.0:
+				sober_up()
 		State.SIT:
 			if not ai_controlled and Input.is_action_just_pressed(_actions["interact"]):
 				stand_up()
@@ -210,6 +247,7 @@ func _walk(delta: float) -> void:
 		_set_hint(null)
 		return
 	var wish := move_input()
+	var sway := Vector2.ZERO
 	match form:
 		Form.JIANGSHI:
 			_hop_move(wish, delta)
@@ -218,9 +256,14 @@ func _walk(delta: float) -> void:
 		_:
 			var top := speed * (dragging.carry_speed() if dragging != null else 1.0)
 			velocity = velocity.move_toward(wish * top, acceleration * delta)
+			if form == Form.FIGHTER and wish.length() > 0.2:
+				# 喝醉了：走路左右晃（只加在這一步，不累積到速度裡）
+				sway = wish.normalized().orthogonal() * sin(_walk_time * 7.0) * 28.0
+	velocity += sway
 	if _camera != null:
 		velocity = _camera.clamp_velocity(self, velocity, delta)
 	move_and_slide()
+	velocity -= sway
 	if wish.length() > 0.2:
 		facing = _snap_facing(wish)
 		_walk_time += delta
@@ -241,18 +284,119 @@ func _walk(delta: float) -> void:
 	_update_hint()
 	if Input.is_action_just_pressed(_actions["interact"]) and _hint_seat != null:
 		sit_on(_hint_seat)
-	elif Input.is_action_just_pressed(_actions["interact"]) and _hint_thing != null:
+	elif Input.is_action_just_pressed(_actions["interact"]) and hint_thing() != null:
 		_hint_thing.call("interact", self)
-	elif Input.is_action_just_pressed(_actions["transform"]):
-		if form == Form.TAOIST:
-			swing()
-		else:
-			start_transform()
+	elif form == Form.TAOIST or form == Form.FIGHTER:
+		if Input.is_action_just_pressed(_actions["transform"]):
+			if form == Form.TAOIST:
+				swing()
+			else:
+				punch()
+	else:
+		_tick_change_hold(delta)
+
+
+## 變身鍵（Rules.change_key 開著的玩法才有）：按住 CHANGE_HOLD 秒才變，頭上有一條在長的進度條；變完要放開再按才會再變。
+func _tick_change_hold(delta: float) -> void:
+	if not Rules.change_key or _change_need_release or not Input.is_action_pressed(_actions["transform"]):
+		_change_hold = 0.0
+		return
+	_change_hold += delta
+	if _change_hold >= CHANGE_HOLD:
+		_change_hold = 0.0
+		_change_need_release = true
+		start_transform()
+
+
+## 人（不是怪物）：普通人、道士、醉拳師傅。
+func is_person() -> bool:
+	return form == Form.HUMAN or form == Form.TAOIST or form == Form.FIGHTER
+
+
+# ─── 醉拳 ───
+
+## 在咖啡廳喝酒：先仰頭喝一口，再冒一團琥珀色的煙變成醉拳師傅。
+func start_drinking() -> void:
+	if form != Form.HUMAN or state == State.SIT or is_transforming() or _ritual_left > 0.0:
+		return
+	facing = Vector2.DOWN   # 轉過來面向鏡頭，看得到他仰頭灌酒
+	start_ritual(Form.FIGHTER, "drink")
+
+
+## 酒退了：變回普通人。
+func sober_up() -> void:
+	if form != Form.FIGHTER or _transform_left > 0.0:
+		return
+	stop_drag()
+	_pending_form = Form.HUMAN
+	_transform_left = transform_time
+	velocity = Vector2.ZERO
+
+
+func drunk_left() -> float:
+	return _drunk_left if form == Form.FIGHTER else 0.0
+
+
+func punch() -> void:
+	if form != Form.FIGHTER or _punch_left > 0.0 or state == State.SIT:
+		return
+	_punch_left = PUNCH_TIME
+	_punch_hit = false
+
+
+func is_punching() -> bool:
+	return _punch_left > 0.0
+
+
+func _update_punch(delta: float) -> void:
+	_punch_left = maxf(0.0, _punch_left - delta)
+	var k := 1.0 - _punch_left / PUNCH_TIME
+	# 出拳時往前衝一小步
+	velocity = facing * (40.0 if k > 0.3 and k < 0.6 else 0.0)
+	move_and_slide()
+	if not _punch_hit and k >= 0.45:
+		_punch_hit = true
+		var reach_point := global_position + facing * 7.0 + Vector2(0, -2)
+		var best: Player = null
+		var best_d := 16.0
+		for node in get_tree().get_nodes_in_group("players"):
+			var p := node as Player
+			if p == null or p == self or p.dead or p.away or p.form != Form.JIANGSHI:
+				continue
+			var d := reach_point.distance_to(p.global_position)
+			if d < best_d:
+				best = p
+				best_d = d
+		if best != null:
+			best.hit_by_fist(self)
+
+
+## 被醉拳打到：往後退；連中三拳就被打倒在地一陣子。不扣血——醉拳殺不死殭屍。
+func hit_by_fist(by: Player) -> void:
+	if form != Form.JIANGSHI or dead:
+		return
+	_spark_t = 0.15
+	var push := global_position - by.global_position
+	push = push.normalized() if push.length() > 0.1 else Vector2.DOWN
+	_knock_count += 1
+	if _knock_count >= KNOCKDOWN_HITS:
+		_knock_count = 0
+		_knocked_left = KNOCKDOWN_TIME
+		_knock_side = 1.0 if push.x >= 0.0 else -1.0
+		velocity = Vector2.ZERO
+	elif _frozen_left <= 0.0 and _knocked_left <= 0.0:
+		velocity = push * 130.0
+		_push_left = 0.2
+	hit.emit(self, by)
+
+
+func is_knocked() -> bool:
+	return _knocked_left > 0.0
 
 
 ## 憋氣：人類與道士才能憋；憋完一口氣要喘一下才能再憋；不憋時慢慢回氣。
 func _update_breath(want: bool, delta: float) -> void:
-	var can := (form == Form.HUMAN or form == Form.TAOIST) and _gasp_t <= 0.0 and breath > 0.0
+	var can := is_person() and _gasp_t <= 0.0 and breath > 0.0
 	if want and can:
 		holding_breath = true
 		breath = maxf(0.0, breath - delta)
@@ -304,12 +448,34 @@ func hit_by_sword(by: Player) -> void:
 	_spark_t = 0.15
 	var push := (global_position - by.global_position)
 	push = push.normalized() if push.length() > 0.1 else Vector2.DOWN
-	if _frozen_left <= 0.0:
-		velocity = push * 70.0
-		_push_left = 0.15
+	if _frozen_left > 0.0:
+		_frozen_left = 0.0
+		_seal_immunity = RESEAL_IMMUNITY
+	velocity = push * 70.0
+	_push_left = 0.15
 	hit.emit(self, by)
 	if hp <= 0:
 		die()
+
+
+## 把「正在做的事」全部歸零：揮劍、出拳、上香、變身、被嚇到／打退／打倒／定住、憋氣、按住變身鍵。
+## 倒下、復活、破棺而出時都要呼叫，上一段的狀態才不會帶到下一段
+## （之前：被醉拳打倒的殭屍被砍倒，從棺材出來／變回人之後還躺在地上不能動）。
+func _reset_actions() -> void:
+	_swing_left = 0.0
+	_punch_left = 0.0
+	_ritual_left = 0.0
+	_transform_left = 0.0
+	_mutating = false
+	_stun_left = 0.0
+	_push_left = 0.0
+	_knocked_left = 0.0
+	_knock_count = 0
+	_frozen_left = 0.0
+	_seal_immunity = 0.0
+	_change_hold = 0.0
+	_hop_t = 0.0
+	holding_breath = false
 
 
 func die() -> void:
@@ -322,7 +488,7 @@ func die() -> void:
 	_infected_left = -1.0
 	sick = 0.0
 	stop_drag()
-	_frozen_left = 0.0
+	_reset_actions()
 	velocity = Vector2.ZERO
 	$Shape.set_deferred("disabled", true)
 	_set_hint(null)
@@ -335,6 +501,7 @@ func revive(at: Vector2) -> void:
 	buried = false
 	coffin = null
 	_dead_t = 0.0
+	_reset_actions()
 	modulate.a = 1.0
 	visible = not away
 	global_position = at
@@ -348,9 +515,9 @@ func is_frozen() -> bool:
 	return _frozen_left > 0.0
 
 
-## 道士把符貼在殭屍額頭：定住 freeze_time 秒。
+## 道士把符貼在殭屍額頭：最多定住 freeze_time 秒，受劍擊會提前掙脫。
 func stick_talisman(by: Player) -> bool:
-	if form != Form.JIANGSHI or dead or _frozen_left > 0.0 or by.talismans <= 0:
+	if form != Form.JIANGSHI or dead or _frozen_left > 0.0 or _seal_immunity > 0.0 or by.talismans <= 0:
 		return false
 	by.talismans -= 1
 	_frozen_left = freeze_time
@@ -367,11 +534,15 @@ func interact_point() -> Vector2:
 
 func can_interact(by: Player) -> bool:
 	return by != self and by.form == Form.TAOIST and by.talismans > 0 \
-		and form == Form.JIANGSHI and not dead and not away and _frozen_left <= 0.0
+		and form == Form.JIANGSHI and not dead and not away and _frozen_left <= 0.0 and _seal_immunity <= 0.0
 
 
 func interact(by: Player) -> void:
 	stick_talisman(by)
+
+
+func interact_prompt(by: Player) -> Array:
+	return ["SEAL IT (%d LEFT)" % by.talismans, false]
 
 
 func is_swinging() -> bool:
@@ -379,9 +550,10 @@ func is_swinging() -> bool:
 
 
 ## 在香爐前上香：先鞠躬，再冒一團金色的煙換成目標型態。
-func start_ritual(target: Form) -> void:
+func start_ritual(target: Form, pose_name: String = "bow") -> void:
 	if state == State.SIT or _transform_left > 0.0 or _ritual_left > 0.0:
 		return
+	_ritual_pose = pose_name
 	_pending_form = target
 	_ritual_left = RITUAL_TIME
 	velocity = Vector2.ZERO
@@ -410,7 +582,16 @@ func stun(from_position: Vector2, by: Player = null) -> void:
 	stop_drag()
 	if state == State.SIT:
 		stand_up()
+	if _transform_left > 0.0 and _mutating:
+		# 異變到一半被嚇到：嚇完繼續變（之前感染會就這樣消失）
+		_infected_left = 0.0
 	_transform_left = 0.0
+	_mutating = false
+	# 被嚇到：手上的動作中斷，也憋不住氣了
+	_swing_left = 0.0
+	_punch_left = 0.0
+	_change_hold = 0.0
+	holding_breath = false
 	var away_dir := (global_position - from_position)
 	if away_dir.length() < 0.1:
 		away_dir = Vector2.DOWN
@@ -438,6 +619,7 @@ func is_stunned() -> bool:
 ## 直接換型態（不播煙霧）。給 NPC 在沒人看見的地方變身用。
 func set_form(f: Form) -> void:
 	_transform_left = 0.0
+	_mutating = false
 	if f == form:
 		return
 	form = f
@@ -479,7 +661,7 @@ func is_hop_airborne() -> bool:
 
 ## 開始變身：人類 → 殭屍 → 狼人 → 人類。坐著或正在變身時不能變。
 func start_transform() -> void:
-	if state == State.SIT or _transform_left > 0.0 or _ritual_left > 0.0 or form == Form.TAOIST:
+	if state == State.SIT or _transform_left > 0.0 or _ritual_left > 0.0 or form == Form.TAOIST or form == Form.FIGHTER:
 		return
 	_pending_form = [Form.JIANGSHI, Form.WEREWOLF, Form.HUMAN][int(form)]
 	_transform_left = transform_time
@@ -497,6 +679,8 @@ func _update_transform(delta: float) -> void:
 		form = _pending_form
 		_on_form_set()
 		form_changed.emit(self, form)
+	if _transform_left <= 0.0:
+		_mutating = false
 
 
 # ─── 抬棺、埋棺 ───
@@ -544,7 +728,7 @@ func try_bury() -> bool:
 	if i < 0:
 		return false
 	var c := dragging
-	g.fill(i)
+	g.fill(i, c.jiangshi)
 	c.bury()
 	return true
 
@@ -561,7 +745,7 @@ func release_from_coffin(at: Vector2) -> void:
 	global_position = at
 	velocity = Vector2.ZERO
 	hp = JIANGSHI_HP
-	_frozen_left = 0.0
+	_reset_actions()
 	_spark_t = 0.3
 	$Shape.set_deferred("disabled", false)
 	revived.emit(self)
@@ -573,10 +757,15 @@ func is_infected() -> bool:
 
 ## 被殭屍碰到一下：開始潛伏，時間一到就當眾異變成殭屍。只有普通人會被感染（道士不會）。
 func infect() -> void:
-	if form != Form.HUMAN or dead or is_infected():
+	if (form != Form.HUMAN and form != Form.FIGHTER) or dead or is_infected():
 		return
-	if not ai_controlled and not Player.infect_players:
+	if not ai_controlled and not Rules.players_get_infected:
 		return
+	if form == Form.FIGHTER:
+		# 醉拳師傅比較耐咬：滿三下才開始感染
+		bites += 1
+		if bites < FIGHTER_BITES:
+			return
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	_infect_total = rng.randf_range(infect_time.x, infect_time.y)
@@ -588,14 +777,16 @@ func infect() -> void:
 func _tick_infection(delta: float) -> void:
 	if not is_infected():
 		return
-	if form != Form.HUMAN or dead:
+	if (form != Form.HUMAN and form != Form.FIGHTER) or dead:
 		_infected_left = -1.0
 		sick = 0.0
 		return
-	_infected_left -= delta
+	# 停在 0 等：正在冒煙換型態、或被嚇到彈開時先不發作，結束後馬上異變
+	# （之前這裡會變成負數，下一幀就被當成「沒感染」，等於白白解毒）
+	_infected_left = maxf(0.0, _infected_left - delta)
 	var progress := 1.0 - _infected_left / _infect_total
 	sick = clampf((progress - 0.45) / 0.55, 0.0, 1.0)
-	if _infected_left <= 0.0 and not is_transforming():
+	if _infected_left <= 0.0 and not is_transforming() and _stun_left <= 0.0:
 		_infected_left = -1.0
 		start_mutation()
 
@@ -608,7 +799,7 @@ func _bite_nearby() -> void:
 		var p := node as Player
 		if p == null or p == self or p.away or p.dead or p.holding_breath:
 			continue
-		if p.form != Form.HUMAN and p.form != Form.TAOIST:
+		if not p.is_person():
 			continue
 		if global_position.distance_to(p.global_position) < 10.0:
 			p.stun(global_position, self)
@@ -619,7 +810,7 @@ func _bite_nearby() -> void:
 
 ## 被殭屍咬到後異變：冒一團暗綠色的煙，變成殭屍（看得到，這是嚇人的一刻）。
 func start_mutation() -> void:
-	if form != Form.HUMAN or dead:
+	if (form != Form.HUMAN and form != Form.FIGHTER) or dead:
 		return
 	stop_drag()
 	if state == State.SIT:
@@ -633,12 +824,22 @@ func start_mutation() -> void:
 
 
 func _on_form_set() -> void:
-	_mutating = false
+	# 上一個型態專屬的狀態不帶過來（揮劍、出拳、被打倒、被定住、憋氣）
+	_swing_left = 0.0
+	_punch_left = 0.0
+	_knocked_left = 0.0
+	_knock_count = 0
+	_frozen_left = 0.0
+	if not is_person():
+		holding_breath = false
 	if form == Form.JIANGSHI:
 		hp = JIANGSHI_HP
 	elif form == Form.TAOIST:
 		talismans = TALISMANS
-	if form != Form.HUMAN:
+	elif form == Form.FIGHTER:
+		_drunk_left = DRUNK_TIME
+		bites = 0
+	if form != Form.HUMAN and form != Form.FIGHTER:
 		sick = 0.0
 
 
@@ -714,23 +915,44 @@ func visual_rect() -> Rect2:
 	return Rect2(global_position + r.position, r.size)
 
 
+## 決定「現在按互動鍵會做什麼」——提示和按鍵都只看這裡的結果，所以提示寫什麼、按下去就做什麼。
+## 優先順序：道士貼符（殭屍就在旁邊，最急）＞椅子＞其他東西（香爐、符咒桌、酒甕、棺材）。
 func _update_hint() -> void:
-	var seat_hint := nearest_free_seat()
+	var thing: Node2D = _seal_target()
+	var seat_hint: Seat = null
+	if thing == null:
+		seat_hint = nearest_free_seat()
+		if seat_hint == null:
+			thing = nearest_interactable()
 	_set_hint(seat_hint)
-	_hint_thing = null if seat_hint != null else nearest_interactable()
-	if form == Form.TAOIST and talismans > 0:
-		# 道士：旁邊有還沒被定住的殭屍，按互動就能貼符（比香爐優先）
-		var best_d := interact_reach
-		for node in get_tree().get_nodes_in_group("players"):
-			var p := node as Player
-			if p != null and p.can_interact(self):
-				var d := global_position.distance_to(p.global_position)
-				if d <= best_d:
-					best_d = d
-					_hint_thing = p
+	_hint_thing = thing
 
 
-## 附近可以互動的東西（目前只有宮廟香爐）。
+## 道士：旁邊還沒被定住的殭屍（按互動＝貼符）。
+func _seal_target() -> Player:
+	if form != Form.TAOIST or talismans <= 0:
+		return null
+	var best: Player = null
+	var best_d := interact_reach
+	for node in get_tree().get_nodes_in_group("players"):
+		var p := node as Player
+		if p != null and p.can_interact(self):
+			var d := global_position.distance_to(p.global_position)
+			if d <= best_d:
+				best_d = d
+				best = p
+	return best
+
+
+## 現在按互動鍵會用到的東西（已經不在了就當作沒有）。
+func hint_thing() -> Node2D:
+	return _hint_thing if _hint_thing != null and is_instance_valid(_hint_thing) else null
+
+
+## 附近可以互動的東西。任何節點加進 "interactables" 群組、提供下面這幾樣就能互動，Player 不用認得它是什麼：
+##   interact_reach、interact_point()、can_interact(p)、interact(p)、
+##   interact_prompt(p) → [提示文字, 要不要閃]；
+##   （可選）idle_note(p) → 站在旁邊但現在用不了時要說的話，例如「酒喝完了，還要幾秒」。
 func nearest_interactable() -> Node2D:
 	var best: Node2D = null
 	var best_d := INF
@@ -809,7 +1031,11 @@ func current_pose() -> Array:
 	if is_gasping():
 		return ["gasp", now]
 	if _ritual_left > 0.0:
-		return ["bow", now]
+		return [_ritual_pose, now]
+	if _knocked_left > 0.0:
+		return ["knocked", now]
+	if _punch_left > 0.0:
+		return ["drunk_punch", 1.0 - _punch_left / PUNCH_TIME]
 	if _swing_left > 0.0:
 		return ["swing", 1.0 - _swing_left / SWING_TIME]
 	if _transform_left > 0.0:
@@ -825,12 +1051,19 @@ func current_pose() -> Array:
 			if _walk_time > 0.0:
 				return ["run", _cycle_phase(RUN_CYCLE)]
 			return ["prowl", now]
+		Form.FIGHTER:
+			if _walk_time > 0.0:
+				return ["drunk_walk", _cycle_phase(WALK_CYCLE)]
+			return ["drunk_idle", now]
 	if _walk_time > 0.0:
 		return ["walk", _cycle_phase(WALK_CYCLE)]
 	return ["idle", now]
 
 
 func _draw() -> void:
+	if _knocked_left > 0.0:
+		_draw_knocked()
+		return
 	var view := _view()
 	var info := current_pose()
 	var pose := PlayerPuppet.pose(info[0], view, info[1])
@@ -850,7 +1083,7 @@ func _draw() -> void:
 		PixelArt.ellipse(self, Rect2(-5, -2, 11, 4), Palette.SHADOW)
 	elif state != State.SIT:
 		PixelArt.ellipse(self, Rect2(-3, -2, 8, 3), Palette.SHADOW)   # 跳起來時影子變小
-	if sick > 0.0 and form == Form.HUMAN:
+	if sick > 0.0 and (form == Form.HUMAN or form == Form.FIGHTER):
 		# 異變中：臉色發青，後段開始發抖
 		var legend: Dictionary = look["legend"]
 		var skin := Palette.skin_colors(player_index)
@@ -868,7 +1101,7 @@ func _draw() -> void:
 	PlayerPuppet.draw(self, view, facing == Vector2.LEFT, pose, look)
 	if _frozen_left > 0.0:
 		_draw_freeze_talisman(int(pose["drop"]))
-	if sick > 0.5 and form == Form.HUMAN and not dead:
+	if sick > 0.5 and (form == Form.HUMAN or form == Form.FIGHTER) and not dead:
 		# 屍氣：頭上飄一縷暗綠色的煙
 		var ph := (Time.get_ticks_msec() / 200) % 4
 		for k in range(3):
@@ -888,12 +1121,40 @@ func _draw() -> void:
 	if _transform_left > 0.0:
 		_draw_puff(1.0 - _transform_left / transform_time, Palette.JADE_DARK if _mutating else Palette.PAPER)
 	# 憋氣量（在憋或還沒回滿時）
-	if not dead and (form == Form.HUMAN or form == Form.TAOIST) and (holding_breath or breath < breath_capacity - 0.05):
-		var bar := Rect2(-6, -31 if form == Form.HUMAN else -33, 12, 3)
+	if not dead and is_person() and (holding_breath or breath < breath_capacity - 0.05):
+		var bar := Rect2(-6, -31 if form == Form.HUMAN or form == Form.FIGHTER else -33, 12, 3)
 		draw_rect(bar, Palette.INK)
 		var fill := Palette.GLASS if _gasp_t <= 0.0 else Palette.CORAL
 		draw_rect(Rect2(bar.position + Vector2(1, 1), Vector2(10.0 * breath / breath_capacity, 1)), fill)
+	# 按住變身鍵：頭上一條玩家色的進度條
+	if _change_hold > 0.0 and not dead:
+		var top := PlayerPuppet.bounds(look).position.y
+		var cb := Rect2(-6, top - 5, 12, 3)
+		draw_rect(cb, Palette.INK)
+		draw_rect(Rect2(cb.position + Vector2(1, 1), Vector2(10.0 * clampf(_change_hold / CHANGE_HOLD, 0.0, 1.0), 1)), Palette.player_colors(player_index)[0])
 	# （可以坐／互動的提示改成頭上的按鍵提示，見 _draw_prompts）
+
+
+## 被醉拳打倒：直挺挺地仰躺在地上，兩手還是往上伸著，頭上轉著金星。
+func _draw_knocked() -> void:
+	var side := _knock_side
+	PixelArt.ellipse(self, Rect2(-14, -3, 28, 5), Palette.SHADOW)
+	# 轉 90°：腳在原點那頭、頭朝 side 那邊；整個人置中、背貼地
+	draw_set_transform(Vector2(-12.0 * side, -4.0), PI / 2.0 * side)
+	var pose := PlayerPuppet.pose("js_stand", "side", 0.0)
+	PlayerPuppet.draw(self, "side", side > 0.0, pose, _look())
+	draw_set_transform(Vector2.ZERO)
+	var head := Vector2(10.0 * side, -6.0)
+	var a := Time.get_ticks_msec() / 160.0
+	for k in range(3):
+		var ang := a + k * TAU / 3.0
+		var q := (head + Vector2(cos(ang) * 6.0, sin(ang) * 2.0 - 6.0)).floor()
+		if k == 0:
+			draw_rect(Rect2(q.x - 1, q.y, 3, 1), Color(Palette.MUSTARD, 0.5))
+		draw_rect(Rect2(q.x, q.y, 1, 1), Palette.MUSTARD)
+	if _spark_t > 0.0:
+		draw_rect(Rect2(head.x - 3, -10, 7, 1), Palette.PAPER)
+		draw_rect(Rect2(head.x, -13, 1, 7), Palette.PAPER)
 
 
 # ─── 按鍵提示：真人玩家頭上直接寫「按哪個鍵、做什麼」 ───
@@ -910,7 +1171,8 @@ func key_label(verb: String) -> String:
 ## 現在該顯示的提示：[[動作, 說明, 是否閃爍]]，最重要的放第一個。
 func prompts() -> Array:
 	var out: Array = []
-	if ai_controlled or dead or away or is_transforming() or _ritual_left > 0.0 or _stun_left > 0.0:
+	if ai_controlled or dead or away or is_transforming() or _ritual_left > 0.0 or _stun_left > 0.0 \
+			or _frozen_left > 0.0 or _knocked_left > 0.0:
 		return out
 	if state == State.SIT:
 		out.append(["interact", "STAND UP", false])
@@ -922,38 +1184,47 @@ func prompts() -> Array:
 		if dragging.is_restless():
 			out.append(["", "HURRY! %ds TILL IT BREAKS OUT" % int(ceil(dragging.breakout_left())), true])
 		return out
-	var near_js := _nearest_jiangshi(70.0)
-	if form == Form.TAOIST and near_js != null and global_position.distance_to(near_js.global_position) < 28.0:
-		out.append(["transform", "SWORD (%d MORE)" % near_js.hp if near_js.hp < JIANGSHI_HP else "SWORD", false])
-	if _hint_thing is Player:
-		out.append(["interact", "SEAL IT (%d LEFT)" % talismans, false])
-	elif _hint_thing is TalismanTable:
-		out.append(["interact", "TAKE TALISMANS (%d ON TABLE)" % (_hint_thing as TalismanTable).stock, false])
-	elif _hint_thing is Coffin:
-		var cf := _hint_thing as Coffin
-		var n := cf.carriers.size()
-		out.append(["interact", "CARRY COFFIN" if n == 0 else "HELP CARRY (%d/%d)" % [n, Coffin.MAX_CARRIERS], cf.is_restless()])
-	elif _hint_thing != null:
-		out.append(["interact", "BE HUMAN AGAIN" if form == Form.TAOIST else "LIGHT INCENSE: TAOIST", false])
+	# 打得到的殭屍（被定住、倒地的也算：那正是該砍的時候）跟會來抓你的殭屍（要憋氣）是兩回事
+	var sword_js := _nearest_jiangshi(28.0, true, true)
+	var fist_js := _nearest_jiangshi(24.0, true, false)
+	var threat := _nearest_jiangshi(70.0)
+	if form == Form.TAOIST and sword_js != null:
+		out.append(["transform", "SWORD (%d MORE)" % sword_js.hp if sword_js.hp < JIANGSHI_HP else "SWORD", false])
+		if sword_js._seal_immunity > 0.0:
+			out.append(["", "SEAL RESIST %dS" % int(ceil(sword_js._seal_immunity)), false])
+	var thing := hint_thing()
+	if thing != null:
+		var pr: Array = thing.call("interact_prompt", self)
+		out.append(["interact", pr[0], pr[1]])
 	elif _hint_seat != null:
 		out.append(["interact", "SIT", false])
-	if form == Form.TAOIST and talismans < TALISMANS and _hint_thing == null:
-		# 符咒桌空了：告訴道士還要等多久
+	else:
+		# 站在某樣東西旁邊但現在用不了：說明為什麼（酒喝完了、符還沒生出來、已經有道士了…）
 		for node in get_tree().get_nodes_in_group("interactables"):
-			var tt := node as TalismanTable
-			if tt != null and tt.stock == 0 and global_position.distance_to(tt.interact_point()) < tt.interact_reach:
-				out.append(["", "NEW TALISMAN IN %dS" % int(ceil(tt.next_in())), false])
-	if near_js != null and (form == Form.HUMAN or form == Form.TAOIST) and not holding_breath and _gasp_t <= 0.0 and breath > 0.5:
+			var n := node as Node2D
+			if n == null or not n.has_method("idle_note"):
+				continue
+			if global_position.distance_to(n.call("interact_point")) > float(n.get("interact_reach")):
+				continue
+			var note: String = n.call("idle_note", self)
+			if note != "":
+				out.append(["", note, false])
+	if form == Form.FIGHTER and fist_js != null:
+		out.push_front(["transform", "DRUNKEN FIST (%d TO KNOCK DOWN)" % (KNOCKDOWN_HITS - fist_js._knock_count), false])
+	if threat != null and is_person() and not holding_breath and _gasp_t <= 0.0 and breath > 0.5:
 		out.append(["breath", "HOLD BREATH", true])
 	return out
 
 
-func _nearest_jiangshi(within: float) -> Player:
+## 最近的殭屍。預設只算會動的（會來抓你的）；被符定住、被打倒在地的要另外說要不要算。
+func _nearest_jiangshi(within: float, with_frozen: bool = false, with_knocked: bool = false) -> Player:
 	var best: Player = null
 	var best_d := within
 	for node in get_tree().get_nodes_in_group("players"):
 		var p := node as Player
-		if p == null or p == self or p.dead or p.away or p.form != Form.JIANGSHI or p.is_frozen():
+		if p == null or p == self or p.dead or p.away or p.form != Form.JIANGSHI:
+			continue
+		if (p.is_frozen() and not with_frozen) or (p.is_knocked() and not with_knocked):
 			continue
 		var d := global_position.distance_to(p.global_position)
 		if d < best_d:
@@ -1012,6 +1283,8 @@ func _draw_puff(k: float, tint: Color = Palette.PAPER) -> void:
 		PixelArt.ellipse(self, r, Color(tint, alpha))
 		if i % 3 == 0:
 			draw_rect(Rect2(floorf(p.x), floorf(p.y - size), 1, 1), Color(body_color, alpha))
-		if _pending_form == Form.TAOIST or form == Form.TAOIST:
+		if _pending_form == Form.FIGHTER or form == Form.FIGHTER:
+			draw_rect(Rect2(floorf(p.x) - 1, floorf(p.y), 1, 1), Color(Palette.TERRACOTTA_LIGHT, alpha))
+		elif _pending_form == Form.TAOIST or form == Form.TAOIST:
 			# 道士的煙帶金光
 			draw_rect(Rect2(floorf(p.x) - 1, floorf(p.y), 1, 1), Color(Palette.MUSTARD, alpha))

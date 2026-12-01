@@ -1,6 +1,7 @@
 extends CanvasLayer
 
-## 左上角狀態：真人玩家當道士時，顯示剩下幾張符咒（貼在殭屍額頭可以定住它）與按鍵。
+## 左上角狀態：真人玩家當道士時，顯示剩下幾張符咒（貼在殭屍額頭可以定住它）與按鍵；
+## 當醉拳師傅時，顯示還醉多久（酒退了就變回普通人）、被咬了幾下（三下才感染）與按鍵。
 
 @onready var _panel: Control = $Panel
 
@@ -21,6 +22,10 @@ func _draw_panel() -> void:
 		return
 	var y := 3.0
 	for p: Player in level.players():
+		if not p.ai_controlled and p.form == Player.Form.FIGHTER:
+			_draw_fighter(p, y)
+			y += 14.0
+			continue
 		if p.ai_controlled or p.form != Player.Form.TAOIST:
 			continue
 		var colors := Palette.player_colors(p.player_index)
@@ -39,3 +44,22 @@ func _draw_panel() -> void:
 				_panel.draw_rect(Rect2(x, y, 4, 9), Color(Palette.MUSTARD_DARK, 0.4))
 		PixelFont.draw_text(_panel, Vector2(text_x, y + 2), keys, Palette.PAPER, Palette.INK)
 		y += 14.0
+
+
+func _draw_fighter(p: Player, y: float) -> void:
+	var colors := Palette.player_colors(p.player_index)
+	var keys := "Q PUNCH" if p.player_index == 1 else "RSHIFT PUNCH"
+	var bites := "BITES %d/%d" % [p.bites, Player.FIGHTER_BITES]
+	var bar_w := 30.0
+	var bites_x := 16.0 + bar_w + 5.0
+	var keys_x := bites_x + PixelFont.text_width(bites) + 6.0
+	var width := keys_x + PixelFont.text_width(keys) + 4.0
+	_panel.draw_rect(Rect2(2, y - 1, width, 12), Color(Palette.INK, 0.7))
+	PixelFont.draw_text(_panel, Vector2(4, y + 2), "P%d" % p.player_index, colors[0], Palette.INK)
+	# 還醉多久：琥珀色的酒量條，快退了會閃
+	var k := clampf(p.drunk_left() / Player.DRUNK_TIME, 0.0, 1.0)
+	_panel.draw_rect(Rect2(16, y + 2, bar_w, 5), Palette.INK)
+	var blink := p.drunk_left() < 8.0 and (Time.get_ticks_msec() / 250) % 2 == 0
+	_panel.draw_rect(Rect2(17, y + 3, (bar_w - 2.0) * k, 3), Palette.CORAL if blink else Palette.HONEY)
+	PixelFont.draw_text(_panel, Vector2(bites_x, y + 2), bites, Palette.CORAL if p.bites > 0 else Palette.PAPER, Palette.INK)
+	PixelFont.draw_text(_panel, Vector2(keys_x, y + 2), keys, Palette.PAPER, Palette.INK)

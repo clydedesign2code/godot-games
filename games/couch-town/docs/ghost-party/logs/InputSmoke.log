@@ -1,0 +1,95 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+  ok P1 right key only moves P1 (observed P1)
+  ok P1 right key only moves P1 (observed P2)
+  ok P1 right key only moves P1 (observed P3)
+  ok P1 right key only moves P1 (observed P4)
+  ok P1 interact key is isolated from P1
+  ok P1 interact key is isolated from P2
+  ok P1 interact key is isolated from P3
+  ok P1 interact key is isolated from P4
+  ok P2 right key only moves P2 (observed P1)
+  ok P2 right key only moves P2 (observed P2)
+  ok P2 right key only moves P2 (observed P3)
+  ok P2 right key only moves P2 (observed P4)
+  ok P2 interact key is isolated from P1
+  ok P2 interact key is isolated from P2
+  ok P2 interact key is isolated from P3
+  ok P2 interact key is isolated from P4
+  ok P3 right key only moves P3 (observed P1)
+  ok P3 right key only moves P3 (observed P2)
+  ok P3 right key only moves P3 (observed P3)
+  ok P3 right key only moves P3 (observed P4)
+  ok P3 interact key is isolated from P1
+  ok P3 interact key is isolated from P2
+  ok P3 interact key is isolated from P3
+  ok P3 interact key is isolated from P4
+  ok P4 right key only moves P4 (observed P1)
+  ok P4 right key only moves P4 (observed P2)
+  ok P4 right key only moves P4 (observed P3)
+  ok P4 right key only moves P4 (observed P4)
+  ok P4 interact key is isolated from P1
+  ok P4 interact key is isolated from P2
+  ok P4 interact key is isolated from P3
+  ok P4 interact key is isolated from P4
+  ok Assign actual device 3 to P1
+  ok Assign actual device 7 to P2
+  ok Assign actual device 11 to P3
+  ok Assign actual device 15 to P4
+  ok Device 3 stick is isolated from P1
+  ok Device 3 attack is isolated from P1
+  ok Device 3 stick is isolated from P2
+  ok Device 3 attack is isolated from P2
+  ok Device 3 stick is isolated from P3
+  ok Device 3 attack is isolated from P3
+  ok Device 3 stick is isolated from P4
+  ok Device 3 attack is isolated from P4
+  ok Device 7 stick is isolated from P1
+  ok Device 7 attack is isolated from P1
+  ok Device 7 stick is isolated from P2
+  ok Device 7 attack is isolated from P2
+  ok Device 7 stick is isolated from P3
+  ok Device 7 attack is isolated from P3
+  ok Device 7 stick is isolated from P4
+  ok Device 7 attack is isolated from P4
+  ok Device 11 stick is isolated from P1
+  ok Device 11 attack is isolated from P1
+  ok Device 11 stick is isolated from P2
+  ok Device 11 attack is isolated from P2
+  ok Device 11 stick is isolated from P3
+  ok Device 11 attack is isolated from P3
+  ok Device 11 stick is isolated from P4
+  ok Device 11 attack is isolated from P4
+  ok Device 15 stick is isolated from P1
+  ok Device 15 attack is isolated from P1
+  ok Device 15 stick is isolated from P2
+  ok Device 15 attack is isolated from P2
+  ok Device 15 stick is isolated from P3
+  ok Device 15 attack is isolated from P3
+  ok Device 15 stick is isolated from P4
+  ok Device 15 attack is isolated from P4
+  ok Stick drift inside deadzone does not move P3
+  ok Disconnect releases P2 movement immediately
+  ok Disconnect releases P2 held attack
+  ok Disconnect does not shift other player slots
+  ok New actual ID fills the free slot
+  ok Reassignment moves ownership rather than duplicating it
+  ok Two reserved keyboards plus two pads occupy four independent slots
+  ok Pressing join again retains the same pad slot
+  ok A fifth controller cannot steal an occupied or reserved slot
+  ok Returning to menu releases party keyboard reservations for legacy modes
+  ok One physical down key advances one menu item: S
+  ok One physical down key advances one menu item: Down
+  ok One physical down key advances one menu item: K
+  ok One physical down key advances one menu item: Kp 5
+  ok One physical up key wraps one menu item: W
+  ok One physical up key wraps one menu item: Up
+  ok One physical up key wraps one menu item: I
+  ok One physical up key wraps one menu item: Kp 8
+  ok P4 controller navigates menu exactly once
+  ok Menu subtitle fits its panel: NIGHT ROUNDS
+  ok Menu subtitle fits its panel: ROOM BY ROOM
+  ok Menu subtitle fits its panel: FREE TOWN
+  ok Menu subtitle fits its panel: GHOST PARTY
+  ok Fourth menu entry points to Ghost Party
+PASS couch-town input_smoke (92 checks)

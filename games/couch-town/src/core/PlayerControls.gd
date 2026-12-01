@@ -1,11 +1,14 @@
 extends Node
 
-## 同屏雙人輸入：啟動時註冊 p1_* / p2_* 動作。
-## P1：WASD 移動、E 互動、Q 變身；第 1 支手把（device 0）。
-## P2：方向鍵移動、Enter 互動、右 Shift（或 /）變身；第 2 支手把（device 1）。
+## 同屏四人輸入。鍵盤槽與手把裝置 ID 分開；ID 不一定連續，也不是玩家編號。
+## P1：WASD／E／Q／Space。P2：方向鍵／Enter／右 Shift 或 /／句點。
+## P3：IJKL／O／U／P。P4：數字鍵盤 8456／1／7／3。
 ## 憋氣（按住）：P1 空白鍵、P2 句點或數字鍵 0、手把 B。
 ## 手把：左搖桿／十字鍵移動、A 互動、Y 變身。
-## 鍵盤事件用 device -1（所有裝置），手把事件綁定固定 device，兩人互不干擾。
+## 鍵盤事件用 device -1；手把事件只綁該槽目前分配的實際 device。
+
+signal device_slots_changed
+signal slot_disconnected(slot: int, device: int)
 
 const ACTIONS := ["left", "right", "up", "down", "interact", "transform", "breath"]
 
@@ -28,6 +31,14 @@ const KEYS := {
 		"transform": [KEY_SHIFT, KEY_SLASH],
 		"breath": [KEY_PERIOD, KEY_KP_0],
 	},
+	3: {
+		"left": [KEY_J], "right": [KEY_L], "up": [KEY_I], "down": [KEY_K],
+		"interact": [KEY_O], "transform": [KEY_U], "breath": [KEY_P],
+	},
+	4: {
+		"left": [KEY_KP_4], "right": [KEY_KP_6], "up": [KEY_KP_8], "down": [KEY_KP_5],
+		"interact": [KEY_KP_1], "transform": [KEY_KP_7], "breath": [KEY_KP_3],
+	},
 }
 
 const STICK := {
@@ -44,12 +55,17 @@ const DPAD := {
 	"down": JOY_BUTTON_DPAD_DOWN,
 }
 
-const PLAYER_COUNT := 2
+const PLAYER_COUNT := 4
+
+var _devices: Array[int] = [-1, -1, -1, -1]
+var _keyboard_slots: Array[int] = []
 
 
 func _enter_tree() -> void:
 	for index in range(1, PLAYER_COUNT + 1):
 		_register_player(index)
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	reset_devices()
 
 
 static func action(index: int, verb: String) -> StringName:
@@ -57,7 +73,6 @@ static func action(index: int, verb: String) -> StringName:
 
 
 func _register_player(index: int) -> void:
-	var pad_device := index - 1
 	for verb: String in ACTIONS:
 		var action_name := action(index, verb)
 		if InputMap.has_action(action_name):
@@ -71,6 +86,99 @@ func _register_player(index: int) -> void:
 			if keycode == KEY_SHIFT:
 				key.location = KEY_LOCATION_RIGHT   # 只有右 Shift，左 Shift 留給 P1 那一側
 			InputMap.action_add_event(action_name, key)
+
+
+## 清空分配，再按連線順序分配實際裝置。鍵盤保留槽不會被自動搶走。
+func reset_devices(keyboard_slots: Array[int] = []) -> void:
+	_keyboard_slots.clear()
+	for slot in keyboard_slots:
+		if slot >= 1 and slot <= PLAYER_COUNT and slot not in _keyboard_slots:
+			_keyboard_slots.append(slot)
+	for slot in range(1, PLAYER_COUNT + 1):
+		_devices[slot - 1] = -1
+		_rebind_pad(slot)
+	for device in Input.get_connected_joypads():
+		claim_device(device)
+	device_slots_changed.emit()
+
+
+func assigned_device(slot: int) -> int:
+	return _devices[slot - 1] if slot >= 1 and slot <= PLAYER_COUNT else -1
+
+
+func slot_for_device(device: int) -> int:
+	if device < 0:
+		return 0
+	var index := _devices.find(device)
+	return index + 1 if index >= 0 else 0
+
+
+## 明確換槽時解除舊所有者；同一手把永遠只控制一人。-1 表示只留鍵盤。
+func assign_device(slot: int, device: int) -> bool:
+	if slot < 1 or slot > PLAYER_COUNT or device < -1:
+		return false
+	var previous_slot := slot_for_device(device)
+	if previous_slot > 0 and previous_slot != slot:
+		_devices[previous_slot - 1] = -1
+		_rebind_pad(previous_slot)
+	_devices[slot - 1] = device
+	if device >= 0:
+		_keyboard_slots.erase(slot)
+	_rebind_pad(slot)
+	device_slots_changed.emit()
+	return true
+
+
+## 大廳 A 鍵加入：已綁定的手把保留原槽，否則找第一個未保留的空槽。
+func claim_device(device: int, preferred_slot: int = 0) -> int:
+	if device < 0:
+		return 0
+	if preferred_slot >= 1 and preferred_slot <= PLAYER_COUNT:
+		assign_device(preferred_slot, device)
+		return preferred_slot
+	var current := slot_for_device(device)
+	if current > 0:
+		return current
+	for slot in range(1, PLAYER_COUNT + 1):
+		if assigned_device(slot) < 0 and slot not in _keyboard_slots:
+			assign_device(slot, device)
+			return slot
+	return 0
+
+
+func reserve_keyboard_slot(slot: int, reserve: bool = true) -> void:
+	if slot < 1 or slot > PLAYER_COUNT:
+		return
+	if reserve:
+		assign_device(slot, -1)
+		if slot not in _keyboard_slots:
+			_keyboard_slots.append(slot)
+	else:
+		_keyboard_slots.erase(slot)
+	device_slots_changed.emit()
+
+
+func _on_joy_connection_changed(device: int, connected: bool) -> void:
+	if connected:
+		claim_device(device)
+		return
+	var slot := slot_for_device(device)
+	if slot > 0:
+		assign_device(slot, -1)
+		slot_disconnected.emit(slot, device)
+
+
+func _rebind_pad(index: int) -> void:
+	var pad_device := assigned_device(index)
+	for verb: String in ACTIONS:
+		var action_name := action(index, verb)
+		# 先放開舊裝置的 held 狀態，避免拔線後角色繼續走／攻擊。
+		Input.action_release(action_name)
+		for event in InputMap.action_get_events(action_name):
+			if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+				InputMap.action_erase_event(action_name, event)
+		if pad_device < 0:
+			continue
 		if verb in ["interact", "transform", "breath"]:
 			var button := InputEventJoypadButton.new()
 			button.device = pad_device
@@ -98,5 +206,4 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var current := get_tree().current_scene
 	if current != null and current.scene_file_path != MENU_SCENE:
-		Player.infect_players = false
 		get_tree().change_scene_to_file(MENU_SCENE)

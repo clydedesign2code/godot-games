@@ -1,0 +1,36 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+  ok   A level on its own runs the Free Town rules
+  ok   Rule 'change_key' is filled in for every mode
+  ok   Rule 'change_key' is a real switch the game reads
+  ok   Rule 'players_get_infected' is filled in for every mode
+  ok   Rule 'players_get_infected' is a real switch the game reads
+  ok   Rule 'friend_secret_change' is filled in for every mode
+  ok   Rule 'friend_secret_change' is a real switch the game reads
+  ok   Rule 'incense' is filled in for every mode
+  ok   Rule 'incense' is a real switch the game reads
+  ok   Rule 'players_wake_at_home' is filled in for every mode
+  ok   Rule 'players_wake_at_home' is a real switch the game reads
+  ok   Night rules: no change key, players get infected, the friend does not change in secret
+  ok   Room rules: no change key, no incense
+  ok   (setup) three punches knock the jiangshi down
+  ok   (setup) the felled jiangshi is in a coffin
+  ok   A jiangshi that breaks out of its coffin stands up (not still knocked down)
+  ok   ...and is not drawn lying down
+  ok   A player who comes back as a person is on their feet (not still knocked down)
+  ok   ...and can walk right away (19 px)
+  ok   (setup) the bitten townsperson starts to turn
+  ok   Being startled halfway through turning does not cure you: you still turn
+  ok   (setup) holding breath
+  ok   A startled player is no longer holding their breath
+  ok   (setup) the Taoist stands next to a free chair
+  ok   Next to a chair and a jiangshi the Taoist is told SEAL IT, not SIT
+  ok   ...and pressing the key seals it (does not sit down)
+  ok   Next to a frozen jiangshi the Taoist still gets the SWORD prompt
+  ok   ...but no HOLD BREATH: a frozen jiangshi is no threat
+  ok   The friend walks round through the door to reach you (ends 26 px away, visit/go)
+  ok   Handing a Taoist P2 back to the AI frees the Taoist slot for you
+  ok   (setup) the AI friend lies in a coffin
+  ok   Taking over P2 while it lies in a coffin lets it out: you get a character you can move
+  ok   ...and its coffin is gone
+PASS couch-town system_smoke

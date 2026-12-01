@@ -20,6 +20,8 @@ const WALK_Y := 156.0
 const ROAD_X := [40.0, 112.0, 200.0, 352.0, 450.0, 540.0, 640.0, 736.0, 850.0, 940.0, 1050.0, 1188.0, 1250.0]
 const SPUR_X := [112.0, 352.0, 540.0, 736.0, 940.0, 1188.0]
 const GRAVE_IN := Vector2(1188, 120)
+## 整張地圖（給格子尋路用）。
+const MAP := Rect2(0, 0, 1288, 240)
 const CAFE_IN := Vector2(540, 120)
 const HOME_DOOR := Vector2(736, 150)
 const CHURCH_SPOT := Vector2(112, 156)
@@ -45,7 +47,7 @@ const PEEK_WEIGHT := 18.0
 @export var react := true
 ## AI 朋友被道士砍倒後，多久在家裡醒來（變回人）。
 @export var respawn_time := 8.0
-## 怪物會不會自己回家變回人（夜晚回合裡被感染的就不會）。
+## 怪物當夠了會不會自己回家變回人（只有 AI 朋友會；玩法不允許時也不會，見 _reverts()）。
 @export var can_revert := true
 ## 遊蕩範圍；空的＝整條街（房間模式把殭屍關在自己的房間裡）。
 @export var roam_rect := Rect2()
@@ -151,14 +153,14 @@ func _on_form_changed(_p: Player, f: Player.Form) -> void:
 		npc.set_away(false)
 		queue_redraw()
 	if npc.ai_controlled and activity not in ["prowl", "chase", "retreat", "lost"]:
-		_monster_left = INF if (role == "townsfolk" or not can_revert) else _rng.randf_range(monster_time.x, monster_time.y)
+		_monster_left = _rng.randf_range(monster_time.x, monster_time.y)
 		_start("prowl")
 
 
 ## 從棺材裡跳出來了：繼續當怪物。
 func _on_revived(_p: Player) -> void:
 	_clear_pose()
-	_monster_left = INF if (role == "townsfolk" or not can_revert) else _rng.randf_range(monster_time.x, monster_time.y)
+	_monster_left = _rng.randf_range(monster_time.x, monster_time.y)
 	_calm_t = 0.0
 	_start("prowl")
 
@@ -203,6 +205,20 @@ func request_monster(f: Player.Form) -> void:
 	_pending_monster = int(f)
 
 
+## 當怪物當夠了會不會自己回家變回人：只有 AI 朋友，而且這種玩法允許它自己變來變去。
+## 鎮民（和房間模式的殭屍）永遠不會自己變回來，只能靠道士砍倒。
+func _reverts() -> bool:
+	return role == "friend" and can_revert and Rules.friend_secret_change
+
+
+## 接手控制（F2 把 P2 交給 AI）：不管它之前在做什麼，照現在的型態重新開始。
+func take_over() -> void:
+	_path.clear()
+	activity = ""
+	step = ""
+	_monster_left = _rng.randf_range(monster_time.x, monster_time.y)
+
+
 ## 交還控制（切回雙人模式時）。
 func release() -> void:
 	if npc == null:
@@ -245,11 +261,11 @@ func _physics_process(delta: float) -> void:
 	_cooldown = maxf(0.0, _cooldown - delta)
 	_calm_t = maxf(0.0, _calm_t - delta)
 	_ignore_t = maxf(0.0, _ignore_t - delta)
-	if is_monster() and not npc.away and role == "friend":
+	if is_monster() and not npc.away and _reverts():
 		_monster_left -= delta
 	if role == "friend":
 		_hidden_change(delta)
-	if npc.is_transforming() or npc.is_stunned() or npc.is_frozen():
+	if npc.is_transforming() or npc.is_stunned() or npc.is_frozen() or npc.is_knocked():
 		npc.ai_move = Vector2.ZERO
 		return
 	if not is_monster() and react and activity not in ["flee", "hide"]:
@@ -324,6 +340,7 @@ func _start(what: String) -> void:
 	_timer = 0.0
 	_replan_t = 0.0
 	_stuck_t = 0.0
+	_stuck_pos = npc.global_position
 	_strikes = 0
 	_nudge_t = 0.0
 	_chase_t = 0.0
@@ -399,7 +416,7 @@ func _tick_home(delta: float) -> void:
 			_timer -= delta
 			if _timer <= 0.0:
 				# 在家裡沒人看得到：AI 朋友可能醒來就是怪物了（鎮民不會自己變，只會被感染）
-				if role == "friend" and _cooldown <= 0.0 and _rng.randf() < monster_after_sleep:
+				if role == "friend" and Rules.friend_secret_change and _cooldown <= 0.0 and _rng.randf() < monster_after_sleep:
 					_become_monster(_random_monster())
 				npc.global_position = home_door
 				npc.set_away(false)
@@ -505,6 +522,8 @@ func _hidden_change(delta: float) -> void:
 	if _roll_t > 0.0:
 		return
 	_roll_t = offscreen_roll_every
+	if not Rules.friend_secret_change:
+		return
 	if _cooldown <= 0.0 and not is_on_screen() and _rng.randf() < offscreen_change_chance:
 		_become_monster(_random_monster())
 		_start("prowl")
@@ -513,18 +532,18 @@ func _hidden_change(delta: float) -> void:
 func _become_monster(f: Player.Form) -> void:
 	_clear_pose()
 	npc.set_form(f)
-	_monster_left = _rng.randf_range(monster_time.x, monster_time.y) if can_revert else INF
+	_monster_left = _rng.randf_range(monster_time.x, monster_time.y)
 
 
 func _random_monster() -> Player.Form:
 	return Player.Form.JIANGSHI if _rng.randf() < 0.5 else Player.Form.WEREWOLF
 
 
-## 怪物感覺得到的人：活著、在外面、是人類或道士；殭屍感覺不到正在憋氣的人。
+## 怪物感覺得到的人：活著、在外面、是人（普通人、道士、醉拳師傅）；殭屍感覺不到正在憋氣的人。
 func _senses(p: Player) -> bool:
 	if p == null or p == npc or p.away or p.dead:
 		return false
-	if p.form != Player.Form.HUMAN and p.form != Player.Form.TAOIST:
+	if not p.is_person():
 		return false
 	if npc.form == Player.Form.JIANGSHI and p.holding_breath:
 		return false
@@ -548,7 +567,7 @@ func _prey() -> Player:
 
 
 func _tick_prowl(delta: float) -> void:
-	if _monster_left <= 0.0:
+	if _reverts() and _monster_left <= 0.0:
 		_start("revert")
 		return
 	var prey := _prey()
@@ -572,7 +591,7 @@ func _tick_chase(delta: float) -> void:
 		_timer = _rng.randf_range(1.5, 4.0)
 		return
 	_chase_t += delta
-	if _chase_t > chase_give_up or _monster_left <= 0.0:
+	if _chase_t > chase_give_up or (_reverts() and _monster_left <= 0.0):
 		_calm_t = 3.0
 		_start("prowl")
 		return
@@ -596,10 +615,11 @@ func _tick_chase(delta: float) -> void:
 		npc.ai_move *= werewolf_chase_scale
 
 
-## 抓到人：彈開＋嚇住；殭屍碰到普通人還會感染（真人玩家要看 Player.infect_players）。
+## 抓到人：彈開＋嚇住；殭屍碰到普通人還會感染（醉拳師傅要咬三下；真人玩家要看 Rules.players_get_infected）。
 func _catch(p: Player) -> void:
+	var was := p.form
 	p.stun(npc.global_position, npc)
-	if npc.form == Player.Form.JIANGSHI and p.form == Player.Form.HUMAN:
+	if npc.form == Player.Form.JIANGSHI and (was == Player.Form.HUMAN or was == Player.Form.FIGHTER):
 		p.infect()
 
 
@@ -751,7 +771,7 @@ func _nearest_monster(within: float) -> Player:
 	var best: Player = null
 	var best_d := within
 	for p in _camera.players():
-		if p == npc or p.away or p.dead or p.is_frozen():
+		if p == npc or p.away or p.dead or p.is_frozen() or p.is_knocked():
 			continue
 		if p.form != Player.Form.JIANGSHI and p.form != Player.Form.WEREWOLF:
 			continue
@@ -870,23 +890,72 @@ func _bfs(a: Vector2, b: Vector2) -> Array[Vector2]:
 	return out
 
 
-## 規劃到 to 的路徑（路網節點＋最後一段直線）。
+## 規劃到 to 的路徑：平常走馬路中線的路網（看起來像在逛街）；
+## 起點到路網、路網到終點這兩段如果被牆擋住，就改問格子地圖（NavGrid）怎麼繞。
+## 不在這裡重設「卡住」的計時：追人、陪人時每秒都會重新規劃，之前一重設就永遠偵測不到卡住，
+## AI 會隔著牆一直頂（例如你在咖啡廳裡貼著牆、它在外面的人行道）。
 func _go(to: Vector2) -> void:
 	_goal = to
 	_path.clear()
-	_stuck_t = 0.0
-	_stuck_pos = npc.global_position
 	var from := npc.global_position
 	if from.distance_to(to) < 40.0:
-		_path.append(to)
+		# 很近：中間沒有牆就直接走過去，有牆就照格子地圖繞（走門）
+		if _clear_line(from, to):
+			_path.append(to)
+		else:
+			_path.append_array(_grid_path(from, to))
 		return
 	var nodes := _bfs(_nearest(from), _nearest(to))
+	if nodes.is_empty():
+		_path.append_array(_grid_path(from, to))
+		return
 	# 已經在馬路上、而且第二個節點比較近：不用先倒退去第一個節點
 	if nodes.size() >= 2 and from.y > 172.0 and nodes[0].y == ROAD_Y and nodes[1].y == ROAD_Y \
 			and from.distance_to(nodes[1]) < nodes[0].distance_to(nodes[1]):
 		nodes.pop_front()
+	# 不在路網上（例如逃到房子後面）：先繞回路網
+	if not _clear_line(from, nodes[0]):
+		var lead := _grid_path(from, nodes[0])
+		if not lead.is_empty():
+			lead.pop_back()
+		_path.append_array(lead)
 	_path.append_array(nodes)
-	_path.append(to)
+	var last: Vector2 = nodes[nodes.size() - 1]
+	if _clear_line(last, to):
+		_path.append(to)
+	else:
+		_path.append_array(_grid_path(last, to))
+
+
+## 格子地圖找到的路；找不到就退回「直接走過去」（至少會卡住、被偵測到、然後放棄）。
+func _grid_path(from: Vector2, to: Vector2) -> Array[Vector2]:
+	var out := _nav().path(from, to)
+	if out.is_empty():
+		out.append(to)
+	return out
+
+
+## 整個關卡共用一張格子地圖（第一次要用時才建）。
+func _nav() -> NavGrid:
+	var holder: Node = _level if _level != null else get_parent()
+	if not holder.has_meta("nav_grid"):
+		holder.set_meta("nav_grid", NavGrid.new(npc.get_world_2d(), MAP))
+	return holder.get_meta("nav_grid")
+
+
+## 從 a 走直線到 b，一個人的身體寬度會不會撞到牆、桌子這類不會動的東西（人不算）。
+func _clear_line(a: Vector2, b: Vector2) -> bool:
+	if a.distance_to(b) < 0.5:
+		return true
+	var box := RectangleShape2D.new()
+	box.size = Vector2(8, 4)
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = box
+	query.collision_mask = 1
+	query.transform = Transform2D(0.0, a + Vector2(0, -2))
+	query.motion = b - a
+	var hit := npc.get_world_2d().direct_space_state.cast_motion(query)
+	return hit.is_empty() or hit[0] >= 1.0
 
 
 ## 沿路徑走一步；到終點回傳 true。
@@ -912,7 +981,7 @@ func _follow(delta: float) -> bool:
 	return false
 
 
-## 一秒半沒什麼進展就算卡住：先往旁邊讓一步；追人時改走路網；連續卡三次才放棄這個活動。
+## 一秒半沒什麼進展就算卡住：先往旁邊讓一步；第二次照格子地圖重新找路繞過去；連續卡三次才放棄這個活動。
 func _check_stuck(delta: float, chasing: bool) -> void:
 	_stuck_t += delta
 	if _stuck_t < 1.5:
@@ -932,6 +1001,8 @@ func _check_stuck(delta: float, chasing: bool) -> void:
 			_go(_target.global_position)
 			_replan_t = 3.0
 		_nudge_t = 0.45
+	elif _strikes == 2 and not _path.is_empty():
+		_path = _grid_path(npc.global_position, _goal)
 	elif _strikes >= 3:
 		stuck_count += 1
 		_end()
@@ -991,7 +1062,7 @@ func _draw() -> void:
 		for k in range(3):
 			var phase := fmod(t * 0.5 + k / 3.0, 1.0)
 			var size := 3 + int(phase * 3.0)
-			var pos := (HOME_DOOR + Vector2(10 + phase * 8.0, -34 - phase * 14.0)).floor()
+			var pos := (home_door + Vector2(10 + phase * 8.0, -34 - phase * 14.0)).floor()
 			_draw_z(pos, size, 1.0 - phase * 0.8)
 	if debug_draw and npc.ai_controlled:
 		var label := "%s %s %s" % [npc.form_name().substr(0, 4), activity, step]

@@ -26,11 +26,25 @@ func _run() -> void:
 	const OX := 224.0
 	# 固定構圖：先關掉 AI，P2 由這支腳本擺位置
 	level.set_p2_ai(false)
-	if _only == "coffin":
+	if _only == "hold":
+		# 自由小鎮：按住變身鍵時頭上的進度條
+		for node in get_tree().get_nodes_in_group("npc_brains"):
+			(node as NpcBrain).active = false
+		await _pose(p1, Vector2(300 + OX, 190), Vector2.DOWN)
+		await _pose(p2, Vector2(330 + OX, 190), Vector2.LEFT)
+		Input.action_press(&"p1_transform")
+		await _shot("z_hold_change", 16)
+		Input.action_release(&"p1_transform")
+		get_tree().quit(0)
+		return
+	if _only == "coffin" or _only == "fighter":
 		for node in get_tree().get_nodes_in_group("npc_brains"):
 			(node as NpcBrain).active = false
 		p2.set_away(true)
-		await _coffin_shots(p1)
+		if _only == "coffin":
+			await _coffin_shots(p1)
+		else:
+			await _fighter_shots(p1)
 		get_tree().quit(0)
 		return
 	# 1. 咖啡廳門口（兩人在人行道上）
@@ -71,6 +85,7 @@ func _run() -> void:
 	await _npc_shots(p1, p2)
 	await _town_shots(p1, p2)
 	await _coffin_shots(p1)
+	await _fighter_shots(p1)
 	get_tree().quit(0)
 
 
@@ -121,6 +136,57 @@ func _coffin_shots(p1: Player) -> void:
 
 
 ## 鎮民、異變、憋氣、道士貼符砍殭屍。
+## 醉拳師傅：咖啡廳酒甕的提示、仰頭喝酒、在街上用醉拳打退／打倒殭屍。
+func _fighter_shots(p1: Player) -> void:
+	var t3 := level.player(3)
+	var t4 := level.player(4)
+	var t5 := level.player(5)
+	for t in [t3, t4, t5]:
+		t.set_away(true)
+	p1.set_form(Player.Form.HUMAN)
+	p1._stun_left = 0.0
+	p1.stop_drag()
+	var jar: WineJar = null
+	for node in get_tree().get_nodes_in_group("interactables"):
+		if node is WineJar:
+			jar = node
+	# w. 酒甕旁：普通人頭上出現 DRINK 提示
+	await _pose(p1, jar.global_position + Vector2(-14, 8), Vector2.RIGHT)
+	await _shot("w_wine_jar_prompt", 10)
+	# w2. 酒喝光了：托盤空了、上面是倒酒進度條，提示要等幾秒
+	jar.stock = 0
+	jar._regen_left = jar.regen_time * 0.4
+	await _shot("w_wine_jar_empty", 4)
+	jar.stock = WineJar.MAX_STOCK
+	jar._regen_left = 0.0
+	# x. 仰頭灌一口
+	p1.start_drinking()
+	await _shot("x_drink", 20)
+	for _i in range(60):
+		await get_tree().physics_frame
+	# y. 街上：一拳打退殭屍，另一隻已經被打倒在地
+	p1.set_form(Player.Form.FIGHTER)
+	p1.bites = 1
+	p1._drunk_left = 30.0
+	for t in [t3, t4, t5]:
+		t.set_away(false)
+	t3.set_form(Player.Form.JIANGSHI)
+	t4.set_form(Player.Form.JIANGSHI)
+	t5.set_form(Player.Form.HUMAN)
+	await _pose(p1, Vector2(560, 190), Vector2.RIGHT)
+	t4.global_position = Vector2(570, 190)
+	t3.global_position = Vector2(530, 198)
+	t3._knocked_left = 30.0
+	t3._knock_side = -1.0
+	t5.global_position = Vector2(620, 162)
+	t5.facing = Vector2.LEFT
+	t5.pose_override = "cheer"
+	p1.punch()
+	await _shot("y_drunken_fist", 13)
+	t5.pose_override = ""
+	t3._knocked_left = 0.0
+
+
 func _town_shots(p1: Player, p2: Player) -> void:
 	var brains := {}
 	for node in get_tree().get_nodes_in_group("npc_brains"):

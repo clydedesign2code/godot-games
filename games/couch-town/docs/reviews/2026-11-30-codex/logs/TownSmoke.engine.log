@@ -1,0 +1,41 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+  ok   Three townsfolk live in town
+  ok   Townsfolk are AI-controlled
+  ok   Each townsperson has its own brain
+  ok   Townsfolk look different from each other
+  ok   Townsfolk go about their day
+  ok   Jiangshi pokes a townsperson and infects them
+  ok   Infected townsperson still looks human at first
+  ok   Infected townsperson turns pale green before changing (1.00)
+  ok   Infected townsperson mutates into a jiangshi
+  ok   The mutation happens out in the open
+  ok   New jiangshi starts with 10 hit points
+  ok   The new jiangshi roams like a monster
+  ok   Holding the breath key holds your breath
+  ok   Jiangshi cannot sense someone holding their breath
+  ok   Holding your breath uses it up
+  ok   Letting go breathes again
+  ok   Breath runs out and you have to gasp
+  ok   Everyone can hold their breath for a different time
+  ok   You can light incense at the temple burner
+  ok   Lighting incense makes you the Taoist
+  ok   The Taoist gets 5 talismans
+  ok   Only one person in town can be the Taoist
+  ok   As the Taoist, the change key swings the peach-wood sword
+  ok   Incense smoke warns that a jiangshi is out
+  ok   Talisman on the forehead freezes the jiangshi
+  ok   Using a talisman spends one
+  ok   Nine sword hits are not enough (hp 1)
+  ok   The tenth sword hit fells the jiangshi
+  ok   The fallen jiangshi fades away
+  ok   Incense smoke goes back to normal once no jiangshi is out
+  ok   The temple talisman table starts full (5)
+  ok   E at the table refills you to 5 (table now 4)
+  ok   An empty table gives nothing
+  ok   The prompt says when the next talisman appears
+  ok   After the cooldown a new talisman appears
+  ok   You can take it
+  ok   Lighting incense again turns the Taoist back into a person
+  ok   Then someone else can become the Taoist
+PASS couch-town town_smoke

@@ -1,0 +1,29 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+  ok   A graveyard with three open plots lies east of the temple
+  ok   Graveyard is past the temple
+  ok   A felled AI jiangshi is sealed in a coffin
+  ok   The coffin lies where it fell
+  ok   The jiangshi itself is gone into the coffin
+  ok   Opening a fresh coffin only peeks; nothing comes out
+  ok   ...the jiangshi stays sealed
+  ok   After a while the coffin starts shaking
+  ok   Opening a restless coffin lets the jiangshi jump out
+  ok   ...back at full strength
+  ok   Left unburied too long, it breaks out on its own
+  ok   E next to a coffin picks it up
+  ok   Carrying alone is slow (31 px in 1 s)
+  ok   The coffin follows behind you
+  ok   Four people can carry one coffin
+  ok   No fifth carrier: at most four
+  ok   More carriers make it faster (0.95 vs 0.50)
+  ok   Helpers can let go; you keep carrying
+  ok   Next to an open plot the prompt says BURY IT
+  ok   E buries the coffin: the jiangshi is gone for good
+  ok   That plot is now a new grave
+  ok   A townsperson walks over and picks up the coffin
+  ok   ...and carries it to the graveyard to bury it
+  ok   Another new grave
+  ok   A curious townsperson opens a restless coffin and lets it out
+  ok   ...then runs
+PASS couch-town coffin_smoke

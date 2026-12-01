@@ -7,6 +7,7 @@
 script = ExtResource("1_room")
 
 [node name="StreetCafe" parent="." instance=ExtResource("2_level")]
+mode = 2
 
 [node name="Hud" type="CanvasLayer" parent="."]
 layer = 48

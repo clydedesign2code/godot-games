@@ -1,0 +1,113 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+  ok Four real join keys ready all four seats
+  ok Four ready humans start with no AI substitution
+  ok Countdown reaches play
+  ok Help modal pauses the live round
+  ok Closing help resumes the round
+  ok P1 move changes only its own pawn (P1 delta 12.40)
+  ok P1 move changes only its own pawn (P2 delta 0.00)
+  ok P1 move changes only its own pawn (P3 delta 0.00)
+  ok P1 move changes only its own pawn (P4 delta 0.00)
+  ok P2 move changes only its own pawn (P1 delta 0.00)
+  ok P2 move changes only its own pawn (P2 delta 12.40)
+  ok P2 move changes only its own pawn (P3 delta 0.00)
+  ok P2 move changes only its own pawn (P4 delta 0.00)
+  ok P3 move changes only its own pawn (P1 delta 0.00)
+  ok P3 move changes only its own pawn (P2 delta 0.00)
+  ok P3 move changes only its own pawn (P3 delta 10.60)
+  ok P3 move changes only its own pawn (P4 delta 0.00)
+  ok P4 move changes only its own pawn (P1 delta 0.00)
+  ok P4 move changes only its own pawn (P2 delta 0.00)
+  ok P4 move changes only its own pawn (P3 delta 0.00)
+  ok P4 move changes only its own pawn (P4 delta 10.60)
+  ok Four simultaneous inputs move P1
+  ok Four simultaneous inputs move P2
+  ok Four simultaneous inputs move P3
+  ok Four simultaneous inputs move P4
+  ok Walk from spawn to first coffin
+  ok Actual USE picks up first coffin
+  ok Carry first coffin down to open route
+  ok Carry first coffin across props to shrine
+  ok First coffin enters shrine through actual carrying
+  ok Return to coffin 2 without teleporting
+  ok USE picks up intended remaining coffin
+  ok Coffin 2 reaches shrine
+  ok Return to coffin 3 without teleporting
+  ok USE picks up intended remaining coffin
+  ok Coffin 3 reaches shrine
+  ok Three carried coffins award the human round
+  ok Round result clears prop ownership
+  ok Round result clears prop ownership
+  ok Round result clears prop ownership
+  ok Round result clears prop ownership
+  ok Round result clears prop ownership
+  ok Round result clears prop ownership
+  ok Human round scores belong to P1 and P2 slots
+  ok Countdown reaches play
+  ok Second round rotates humans to P3/P4
+  ok Round restart frees previous props
+  ok Human picks up a coffin before being attacked
+  ok Zombie attack 1 deals one real damage
+  ok Hit drops carried coffin and clears both links
+  ok Zombie attack 2 deals one real damage
+  ok Zombie attack 3 deals one real damage
+  ok Death immediately gives a controllable ten-second spirit
+  ok Ghost USE establishes mutual possession
+  ok Second ghost cannot steal occupied prop
+  ok Shove telegraph leaves a reaction window before damage
+  ok Ghost shove damages and displaces an opponent
+  ok Shove releases ownership and applies shared cooldown
+  ok Cooldown blocks immediate reuse
+  ok Ghost can re-enter once shared cooldown ends
+  ok Ghost begins a second telegraphed shove
+  ok Living attack expels ghost and starts cooldown
+  ok Expulsion cancels pending shove damage
+  ok Spirit naturally returns to a living body
+  ok Real death-to-return duration is ten seconds (9.92)
+  ok Return restores health without a stale possessed prop
+  ok Ninety-second round reaches its final second naturally
+  ok A ghost can still act just before timeout
+  ok Timer ends the round
+  ok Timeout awards only current zombie slots once
+  ok Timeout cleans active possession
+  ok Result frames cannot repeatedly award points
+  ok Countdown reaches play
+  ok Third round pairs P1/P3 as humans
+  ok Walk from spawn to first coffin
+  ok Actual USE picks up first coffin
+  ok Carry first coffin down to open route
+  ok Carry first coffin across props to shrine
+  ok First coffin enters shrine through actual carrying
+  ok Return to coffin 2 without teleporting
+  ok USE picks up intended remaining coffin
+  ok Coffin 2 reaches shrine
+  ok Return to coffin 3 without teleporting
+  ok USE picks up intended remaining coffin
+  ok Coffin 3 reaches shrine
+  ok Three carried coffins award the human round
+  ok Round result clears prop ownership
+  ok Round result clears prop ownership
+  ok Round result clears prop ownership
+  ok Round result clears prop ownership
+  ok Round result clears prop ownership
+  ok Round result clears prop ownership
+  ok Third-round points remain bound to contributing slots
+  ok Countdown reaches play
+  ok Fourth round pairs P2/P4 as humans
+  ok Fourth timed round reaches final match result
+  ok Four-round match identifies the unique highest-scoring player
+  ok Final result returns to lobby
+  ok Countdown reaches play
+  ok Countdown reaches play
+  ok Countdown reaches play
+  ok Countdown reaches play
+  ok Balanced team rotation can end in an explicit four-way tie
+  ok Pad disconnect freezes countdown
+  ok Paused countdown does not consume round time
+  ok Missing player's keyboard USE resumes without AI replacement
+  ok Countdown reaches play
+  ok Disconnect during play freezes round timer
+  ok Disconnect pause also freezes ghost return timer
+  ok F5 explicitly replaces only disconnected seat with AI
+PASS couch-town party_smoke (110 checks)

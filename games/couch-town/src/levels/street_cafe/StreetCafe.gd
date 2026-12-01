@@ -8,6 +8,9 @@ extends Node2D
 signal together_changed(table_id: String, together: bool)
 signal p2_ai_changed(on: bool)
 
+## 這個關卡照哪一種玩法的規則跑（Rules 的規則表）。單獨執行＝自由小鎮；
+## 夜晚回合、一間一間的場景在自己的 .tscn 裡把這一格改掉。
+@export var mode: Rules.Mode = Rules.Mode.FREE_TOWN
 ## 開場時 P2 由 AI 控制。
 @export var p2_ai := true
 ## F2／F3 由關卡處理；房間模式自己處理 F2，會把這個關掉。
@@ -19,6 +22,11 @@ var allow_mode_keys := true
 @onready var brain: NpcBrain = $NpcBrain
 
 var _together_table := ""
+
+
+func _enter_tree() -> void:
+	# 每次進關卡都把整張規則表套一次：上一個模式的規則不會漏過來，也沒有人需要記得還原
+	Rules.use(mode)
 
 
 func _ready() -> void:
@@ -73,11 +81,14 @@ func spawn_coffin(p: Player) -> Coffin:
 	return c
 
 
-## 真人控制的玩家變成殭屍被道士砍倒：幾秒後在家門口變回人。
+## AI 殭屍被砍倒：封進棺材。真人控制的殭屍被砍倒：幾秒後在家門口變回人
+## （Rules.players_wake_at_home；一間一間由模式自己把殭屍玩家放回房間，這裡就不管）。
 func _on_player_died(p: Player) -> void:
 	if p.ai_controlled:
 		if p.form == Player.Form.JIANGSHI and p.coffin == null and not p.buried:
 			spawn_coffin(p)
+		return
+	if not Rules.players_wake_at_home:
 		return
 	await get_tree().create_timer(4.0).timeout
 	if is_instance_valid(p) and p.dead and not p.ai_controlled:
@@ -95,13 +106,26 @@ func set_p2_ai(on: bool) -> void:
 	var p2 := player(2)
 	if p2 == null:
 		return
+	var p1 := player(1)
 	if not on and p2.ai_controlled:
 		brain.release()
 		if p2.is_sitting():
 			p2.stand_up()
-		var p1 := player(1)
+		if p2.dead:
+			# AI 朋友倒下了（封在棺材裡、或已經被埋）：真人不能接手一個不存在的角色。
+			# 還在棺材裡＝現在就破棺而出（照樣是殭屍）；已經埋了＝直接以人的身分回來。
+			if p2.coffin != null and is_instance_valid(p2.coffin):
+				p2.coffin.open_now()
+			else:
+				p2.revive(p2.global_position)
 		if p1 != null:
 			p2.global_position = p1.global_position + Vector2(18, 0)
+	elif on and not p2.ai_controlled:
+		# AI 不會當道士、醉拳師傅：交給它之前先變回普通人（不然 AI 會一直佔著「全鎮唯一的道士」）
+		if p2.form == Player.Form.TAOIST or p2.form == Player.Form.FIGHTER:
+			p2.stop_drag()
+			p2.set_form(Player.Form.HUMAN)
+		brain.take_over()
 	p2.ai_controlled = on
 	p2.ai_move = Vector2.ZERO
 	brain.active = on

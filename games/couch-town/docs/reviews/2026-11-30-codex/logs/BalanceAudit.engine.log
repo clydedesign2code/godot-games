@@ -1,0 +1,8 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+AUDIT NIGHT ritual_form=taoist player_actions_after_ritual=NONE
+AUDIT NIGHT elapsed=178.266666666665 caught=30 form=taoist infected=false dead=false counts=[1, 4, 1] result=dawn
+AUDIT SEAL frozen=true seconds=14.9333333333333 hp=10
+AUDIT SEAL seconds_for_10_inputs=3.83333333333333 dead=true hp=0 hero_lives=3 room_state=open
+AUDIT CLEARED_WAIT dead=false room_state=open monsters=1 gate_closed=false
+BALANCE_AUDIT: DONE

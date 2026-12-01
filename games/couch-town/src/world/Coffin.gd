@@ -30,6 +30,8 @@ var carriers: Array[Player] = []
 var dragger: Player:
 	get:
 		return carriers[0] if not carriers.is_empty() else null
+## 房間模式的擊倒永久有效；保留自由小鎮／夜晚的破棺壓力。
+var permanent_seal := false
 var sealed_for := 0.0
 var _peek_t := 0.0
 var _gone_t := -1.0
@@ -37,12 +39,13 @@ var _shake := 0
 
 
 func _ready() -> void:
+	permanent_seal = Rules.mode == Rules.Mode.ROOMS
 	add_to_group("coffins")
 	add_to_group("interactables")
 
 
 func is_restless() -> bool:
-	return sealed_for >= rest_time
+	return not permanent_seal and sealed_for >= rest_time
 
 
 func is_free() -> bool:
@@ -70,13 +73,18 @@ func interact_point() -> Vector2:
 
 
 func can_interact(p: Player) -> bool:
-	return can_join() and p.dragging == null and (p.form == Player.Form.HUMAN or p.form == Player.Form.TAOIST) \
+	return can_join() and p.dragging == null and p.is_person() \
 		and not p.is_sitting() and not p.ai_controlled
 
 
 func interact(p: Player) -> void:
 	if can_interact(p):
 		p.start_drag(self)
+
+
+func interact_prompt(_p: Player) -> Array:
+	var n := carriers.size()
+	return ["CARRY COFFIN" if n == 0 else "HELP CARRY (%d/%d)" % [n, MAX_CARRIERS], is_restless()]
 
 
 func attach(p: Player) -> bool:
@@ -120,6 +128,12 @@ func _release() -> void:
 		released.emit(self, j)
 
 
+## 現在就打開、把裡面的殭屍放出來（F2 讓真人接手一個還封在棺材裡的角色時用）。
+func open_now() -> void:
+	if _gone_t < 0.0:
+		_release()
+
+
 ## 埋進墓穴：棺材消失，殭屍永遠出不來。
 func bury() -> void:
 	_drop_all()
@@ -140,7 +154,7 @@ func _physics_process(delta: float) -> void:
 		return
 	sealed_for += delta
 	_peek_t = maxf(0.0, _peek_t - delta)
-	if sealed_for >= breakout_time:
+	if not permanent_seal and sealed_for >= breakout_time:
 		# 放太久沒埋：自己破棺而出
 		_release()
 		return

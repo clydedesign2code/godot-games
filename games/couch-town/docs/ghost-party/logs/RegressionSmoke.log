@@ -1,0 +1,35 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+  ok   Actual incense interaction starts a three-hit night ward
+  ok   First actual jiangshi catch consumes one ward without infection
+  ok   Incense can still relinquish the Taoist identity
+  ok   Returning to Taoist does not refill ward charges
+  ok   Second catch consumes the second ward
+  ok   Third catch breaks protection and infects the former Taoist
+  ok   Repeating incense cannot cleanse infection or restore an exhausted ward
+  ok   The zombie victory remains reachable after a Taoist has joined
+  ok   A fresh night restores the ward budget
+  ok   Four slots cover the four possible AI coffin occupants
+  ok   E picks up coffin for P2
+  ok   E buries coffin 1 through a real free plot
+  ok   E picks up coffin for P3
+  ok   E buries coffin 2 through a real free plot
+  ok   E picks up coffin for P4
+  ok   E buries coffin 3 through a real free plot
+  ok   E picks up coffin for P5
+  ok   E buries coffin 4 through a real free plot
+  ok   All four coffins fit without bypassing the graveyard
+  ok   The all-buried night victory is reachable
+  ok   AI friend wakes at home and frees its occupied plot
+  ok   A returning AI friend can be picked up for another burial
+  ok   The vacated plot accepts the repeated occupant
+  ok   E seals a room monster
+  ok   The first real sword strike releases restraint and still deals one hit
+  ok   Reseal immunity rejects immediate E without consuming a talisman
+  ok   Released monster can actually move during reseal immunity
+  ok   After immunity expires, E can seal again
+  ok   Exactly ten total sword hits clear the room
+  ok   Room coffin records a permanent seal
+  ok   After the full 60-second timeout, the cleared room remains empty and open
+  ok   Ordinary opening cannot undo a permanent room seal
+PASS couch-town regression_smoke

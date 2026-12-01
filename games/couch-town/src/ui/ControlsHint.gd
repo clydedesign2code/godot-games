@@ -54,13 +54,15 @@ func _draw_bar() -> void:
 		PixelFont.draw_text(_bar, Vector2(4, y + 11), lines[1], Palette.player_colors(2)[0], Palette.INK)
 		PixelFont.draw_text(_bar, Vector2(view.x - 4.0 - PixelFont.text_width(lines[2]), y + 3), lines[2], Palette.MUSTARD, Palette.INK)
 		return
-	_draw_player_label(Vector2(4, y + 3), 1, "WASD  E SIT  Q CHANGE  SPACE HOLD BREATH")
+	_draw_player_label(Vector2(4, y + 3), 1, "WASD  E SIT  HOLD Q CHANGE  SPACE HOLD BREATH")
 	if _solo():
 		PixelFont.draw_text(_bar, Vector2(4, y + 11), "P2 IS AI   F2 2 PLAYERS", Palette.player_colors(2)[0], Palette.INK)
 	else:
-		_draw_player_label(Vector2(4, y + 11), 2, "ARROWS  ENTER SIT  RSHIFT CHANGE  . HOLD BREATH")
-	var tip := "TEMPLE INCENSE -> TAOIST"
+		_draw_player_label(Vector2(4, y + 11), 2, "ARROWS  ENTER SIT  HOLD RSHIFT CHANGE  . HOLD BREATH")
+	var tip := "INCENSE -> TAOIST"
 	PixelFont.draw_text(_bar, Vector2(view.x - 4.0 - PixelFont.text_width(tip), y + 3), tip, Palette.MUSTARD, Palette.INK)
+	var tip2 := "WINE -> DRUNKEN FIST"
+	PixelFont.draw_text(_bar, Vector2(view.x - 4.0 - PixelFont.text_width(tip2), y + 11), tip2, Palette.HONEY_LIGHT, Palette.INK)
 
 
 func _draw_player_label(pos: Vector2, index: int, keys: String) -> void:

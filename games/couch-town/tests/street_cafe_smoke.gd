@@ -29,6 +29,9 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	# 裝置 ID 並非玩家編號；測試明確分配兩支合成手把，不依賴機器上插了幾支。
+	PlayerControls.assign_device(1, 3)
+	PlayerControls.assign_device(2, 7)
 	p1 = level.player(1)
 	p2 = level.player(2)
 	camera = level.camera
@@ -71,7 +74,7 @@ func _run() -> void:
 	var seated_at := p2.global_position
 	await _hold(p2, Vector2.DOWN, 20)
 	_expect(_near(p2.global_position, seated_at, 0.01), "Seated player does not move with input")
-	await _tap(p2, "transform")
+	await _hold_change(p2)
 	await _frames(40)
 	_expect(p2.form == Player.Form.HUMAN and p2.is_sitting(), "Change key does nothing while seated")
 	await _capture("03_seated_together")
@@ -110,12 +113,19 @@ func _run() -> void:
 	# ── 變身：人類 → 殭屍（跳著走）→ 狼人（跑更快）→ 人類；只影響按鍵的那位玩家 ──
 	_expect(p1.form == Player.Form.HUMAN, "P1 starts as a human")
 	var human_dx := await _measure(p1, Vector2.RIGHT, 60)
+	await _tap(p1, "transform")
+	await _frames(30)
+	_expect(p1.form == Player.Form.HUMAN and not p1.is_transforming(), "A quick tap of the change key does nothing (you have to hold it)")
 	await get_tree().physics_frame
 	Input.action_press(&"p1_transform")
+	await _frames(int(Player.CHANGE_HOLD * 60.0) + 2)
+	_expect(p1.is_transforming(), "Holding the change key for %.1f s starts the change" % Player.CHANGE_HOLD)
 	var before := p1.global_position
-	await _hold(p1, Vector2.RIGHT, 18, false)
-	Input.action_release(&"p1_transform")
+	await _hold(p1, Vector2.RIGHT, 12, false)
 	_expect(p1.is_transforming() and p1.global_position.distance_to(before) < 0.5, "Player stands still while the change puff plays")
+	await _frames(40)
+	Input.action_release(&"p1_transform")
+	_expect(p1.form == Player.Form.JIANGSHI and not p1.is_transforming(), "Keeping the key held does not change you a second time")
 	await _frames(30)
 	_expect(p1.form == Player.Form.JIANGSHI, "First change press turns P1 into a jiangshi")
 	_expect(p2.form == Player.Form.HUMAN, "P2 is not affected by P1's change key")
@@ -124,16 +134,16 @@ func _run() -> void:
 	_expect(hop[1] > 0 and hop[2] > 0, "Jiangshi moves in the air and pauses on landing (%d air / %d ground frames)" % [hop[1], hop[2]])
 	_expect(hop[3] <= -3, "Jiangshi lifts off the ground while hopping")
 	await _capture("07_jiangshi")
-	await _tap(p1, "transform")
+	await _hold_change(p1)
 	await _frames(40)
 	_expect(p1.form == Player.Form.WEREWOLF, "Second change press turns P1 into a werewolf")
 	var wolf_dx := await _measure(p1, Vector2.RIGHT, 60)
 	_expect(wolf_dx > human_dx * 1.3, "Werewolf runs faster than a human (%.1f vs %.1f px)" % [wolf_dx, human_dx])
 	await _capture("08_werewolf")
-	await _tap(p1, "transform")
+	await _hold_change(p1)
 	await _frames(40)
 	_expect(p1.form == Player.Form.HUMAN, "Third change press turns P1 back into a human")
-	await _tap(p2, "transform")
+	await _hold_change(p2)
 	await _frames(40)
 	_expect(p2.form == Player.Form.JIANGSHI, "P2's change key works on its own")
 
@@ -224,8 +234,8 @@ func _check_input_map() -> void:
 			_expect(InputMap.has_action("p%d_%s" % [i, verb]), "Action p%d_%s exists" % [i, verb])
 	var p2_left := InputMap.action_get_events("p2_left")
 	var has_arrow := p2_left.any(func(e: InputEvent) -> bool: return e is InputEventKey and (e as InputEventKey).keycode == KEY_LEFT)
-	var has_pad := p2_left.any(func(e: InputEvent) -> bool: return e is InputEventJoypadMotion and e.device == 1)
-	_expect(has_arrow and has_pad, "P2 uses arrow keys and the second gamepad")
+	var has_pad := p2_left.any(func(e: InputEvent) -> bool: return e is InputEventJoypadMotion and e.device == 7)
+	_expect(has_arrow and has_pad, "P2 uses arrow keys and its assigned gamepad (actual device 7)")
 	var p1_left := InputMap.action_get_events("p1_left")
 	_expect(not p1_left.any(func(e: InputEvent) -> bool: return e is InputEventKey and (e as InputEventKey).keycode == KEY_LEFT), "P1 does not share P2's keys")
 
@@ -257,6 +267,15 @@ func _hold(p: Player, dir: Vector2, frames: int, settle: bool = true) -> void:
 	_release_dir(p)
 	if settle:
 		await _frames(10)
+
+
+## 按住變身鍵到會變身為止（自由小鎮要按住 Player.CHANGE_HOLD 秒）。
+func _hold_change(p: Player) -> void:
+	await get_tree().physics_frame
+	Input.action_press(_action(p, "transform"))
+	await _frames(int(Player.CHANGE_HOLD * 60.0) + 4)
+	Input.action_release(_action(p, "transform"))
+	await _frames(3)
 
 
 func _tap(p: Player, verb: String) -> void:

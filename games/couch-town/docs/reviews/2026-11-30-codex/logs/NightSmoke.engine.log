@@ -1,0 +1,29 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+  ok   Night rounds: players can be infected
+  ok   Night rounds: the AI friend does not turn into a monster on its own
+  ok   Coming in from the menu starts at night 1
+  ok   Night opens with an intro banner
+  ok   Someone in town (not you) starts the night already bitten
+  ok   ...and still looks human at first
+  ok   Night rounds: holding the change key does not turn you into a monster
+  ok   The night controls bar has no CHANGE key
+  ok   The bitten one turns into a jiangshi
+  ok   Director notices the first jiangshi
+  ok   Jiangshi bite infects you in night rounds
+  ok   Bitten while clean people are indoors: the night goes on ()
+  ok   People asleep at home still count as clean people (3)
+  ok   You turn into a jiangshi
+  ok   ...and you can't press the change key to turn back
+  ok   As a jiangshi, touching a townsperson infects them (P3, p1 jiangshi stunned=false)
+  ok   Still someone clean: not over yet
+  ok   Nobody clean left: the town fell (fell)
+  ok   The result says why it ended (THE LAST CLEAN PERSON WAS BITTEN. NO ONE IS LEFT TO SAVE.)
+  ok   The result stays up for a moment: a key you were already pressing can't skip it
+  ok   ...then E / Enter starts the next night
+  ok   Felled jiangshi lie in coffins; the night is not won until they are buried
+  ok   Every jiangshi buried: the town is safe (sealed)
+  ok   Lasting until dawn ends the night (dawn)
+PASS couch-town night_smoke
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+   at: cleanup (core/object/object.cpp:2641)

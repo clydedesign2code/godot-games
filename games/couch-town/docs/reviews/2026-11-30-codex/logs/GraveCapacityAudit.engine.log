@@ -1,0 +1,8 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+GRAVES initial coffins=4 plots=3
+GRAVES actor=2 buried=true free=2 remaining_coffins=3 state=night result=
+GRAVES actor=3 buried=true free=1 remaining_coffins=2 state=night result=
+GRAVES actor=4 buried=true free=0 remaining_coffins=1 state=night result=
+GRAVES actor=5 buried=false free=0 remaining_coffins=1 state=night result=
+GRAVE_CAPACITY_AUDIT: DONE

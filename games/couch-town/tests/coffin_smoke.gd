@@ -36,7 +36,7 @@ func _run() -> void:
 		t.set_away(true)
 	await _frames(5)
 	var g := get_tree().get_first_node_in_group("graveyard") as Graveyard
-	_expect(g != null and g.free_plots() == 3, "A graveyard with three open plots lies east of the temple")
+	_expect(g != null and g.free_plots() == 4, "A graveyard with four open plots lies east of the temple")
 	_expect(g.global_position.x > 1100.0, "Graveyard is past the temple")
 
 	# ── 砍倒 → 棺材 ──
@@ -113,7 +113,7 @@ func _run() -> void:
 	await _tap("p1_interact")
 	await _frames(3)
 	_expect(not is_instance_valid(c) and t3.buried, "E buries the coffin: the jiangshi is gone for good")
-	_expect(g.free_plots() == 2, "That plot is now a new grave")
+	_expect(g.free_plots() == 3, "That plot is now a new grave")
 
 	# ── 鎮民自己去抬去埋 ──
 	var t4 := level.player(4)
@@ -133,8 +133,8 @@ func _run() -> void:
 	b5.curiosity = 0.0
 	b5.force("bury")
 	_expect(await _until(func() -> bool: return t5.dragging == c2, 900), "A townsperson walks over and picks up the coffin")
-	_expect(await _until(func() -> bool: return g.free_plots() == 1, 2400), "...and carries it to the graveyard to bury it")
-	_expect(g.free_plots() == 1, "Another new grave")
+	_expect(await _until(func() -> bool: return g.free_plots() == 2, 2400), "...and carries it to the graveyard to bury it")
+	_expect(g.free_plots() == 2, "Another new grave")
 
 	# ── 好奇的鎮民去掀開 ──
 	var t3b := level.player(3)

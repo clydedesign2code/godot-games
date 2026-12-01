@@ -1,0 +1,73 @@
+{
+  "date": "2026-11-30",
+  "engine": "Godot 4.6.2 Compatibility",
+  "suite_count": 12,
+  "total_checks": 529,
+  "suites": [
+    {
+      "suite": "StreetCafeSmoke",
+      "checks": 66,
+      "passed": true
+    },
+    {
+      "suite": "NpcSmoke",
+      "checks": 30,
+      "passed": true
+    },
+    {
+      "suite": "TownSmoke",
+      "checks": 39,
+      "passed": true
+    },
+    {
+      "suite": "NightSmoke",
+      "checks": 26,
+      "passed": true
+    },
+    {
+      "suite": "RoomSmoke",
+      "checks": 22,
+      "passed": true
+    },
+    {
+      "suite": "CoffinSmoke",
+      "checks": 26,
+      "passed": true
+    },
+    {
+      "suite": "FighterSmoke",
+      "checks": 28,
+      "passed": true
+    },
+    {
+      "suite": "SystemSmoke",
+      "checks": 33,
+      "passed": true
+    },
+    {
+      "suite": "RegressionSmoke",
+      "checks": 32,
+      "passed": true
+    },
+    {
+      "suite": "InputSmoke",
+      "checks": 92,
+      "passed": true
+    },
+    {
+      "suite": "PartyEntitySmoke",
+      "checks": 25,
+      "passed": true
+    },
+    {
+      "suite": "PartySmoke",
+      "checks": 110,
+      "passed": true
+    }
+  ],
+  "native_captures": 7,
+  "human_four_player_playtest": "pending",
+  "physical_four_gamepads": "pending",
+  "soak": "Four AI completed four rounds; both win routes occurred; no script errors",
+  "source_fingerprint": "source-fingerprint.json"
+}

@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://src/levels/street_cafe/StreetCafe.gd" id="1_level"]
 [ext_resource type="Script" path="res://src/world/Ground.gd" id="2_ground"]
@@ -15,6 +15,7 @@
 [ext_resource type="Script" path="res://src/ui/StatusHud.gd" id="13_status"]
 [ext_resource type="Script" path="res://src/world/Graveyard.gd" id="14_grave"]
 [ext_resource type="Script" path="res://src/world/TalismanTable.gd" id="15_table"]
+[ext_resource type="Script" path="res://src/world/WineJar.gd" id="16_jar"]
 
 [node name="StreetCafe" type="Node2D"]
 script = ExtResource("1_level")
@@ -329,6 +330,10 @@ position = Vector2(508, 62)
 size = Vector2i(56, 14)
 face_height = 6
 style = 3
+
+[node name="WineJar" type="StaticBody2D" parent="World/Cafe"]
+script = ExtResource("16_jar")
+position = Vector2(548, 60)
 
 [node name="PlantBack" type="StaticBody2D" parent="World/Cafe"]
 script = ExtResource("3_block")

@@ -2,13 +2,15 @@ extends Node2D
 
 ## 角色姿勢表：檢查四肢在 320×180 下讀不讀得出來。
 ## 直接執行會動（F6 或 `Godot --path games/couch-town res://tests/PoseSheet.tscn`）；
-## `-- --sheet=forms` 換成型態表（人類／殭屍／狼人）；加 `--out=<資料夾>` 會以固定時間點拍一張圖後結束。
+## `-- --sheet=forms` 換成型態表（人類／殭屍／狼人／道士）；`--sheet=fighter` 醉拳師傅表；加 `--out=<資料夾>` 會以固定時間點拍一張圖後結束。
 ## 姿勢表：第 1 列 P1 側面、第 2 列 P2 正面、第 3 列 P2 側面走路 8 格。
 ## 型態表：每列一種型態，欄位依序是 正面、側面、背面、移動 ×2、正面移動、坐、變身。
 
 const PLAYER := preload("res://src/entities/player/Player.tscn")
 const POSES := ["idle", "walk", "wave", "cheer", "scared", "run", "point", "crouch"]
 const FORM_COLUMNS := ["FRONT", "SIDE", "BACK", "MOVE", "MOVE", "MOVE", "SIT", "CHANGE"]
+const FIGHTER_COLUMNS := ["FRONT", "SIDE", "BACK", "STAGGER", "STAGGER", "WIND UP", "PUNCH", "DRINK"]
+const FIGHTER_ROWS := [46, 90, 144]
 const COL_W := 40
 const ROW_FEET := [52, 108, 164]
 const FORM_ROWS := [40, 84, 128, 172]
@@ -28,6 +30,8 @@ func _ready() -> void:
 			_sheet = arg.trim_prefix("--sheet=")
 	if _sheet == "forms":
 		_build_forms()
+	elif _sheet == "fighter":
+		_build_fighter()
 	else:
 		_build_poses()
 	if _out != "":
@@ -61,7 +65,32 @@ func _build_forms() -> void:
 		_spawn(index, f, Vector2(300, y), Vector2.DOWN, "transform" if row < 3 else "bow", 0.0)
 
 
-func _spawn(index: int, f: Player.Form, pos: Vector2, face: Vector2, pose: String, t: float) -> void:
+## 醉拳師傅表：第 1、2 列是 P1／P2（正、側、背站姿，醉步，出拳蓄力／打出去，喝酒），
+## 第 3 列是被打倒的殭屍（頭朝右／左）與咖啡廳的酒甕。
+func _build_fighter() -> void:
+	for row in range(2):
+		var index := row + 1
+		var y: int = FORM_ROWS[row] + 6
+		_spawn(index, Player.Form.FIGHTER, Vector2(20, y), Vector2.DOWN, "drunk_idle", 0.0)
+		_spawn(index, Player.Form.FIGHTER, Vector2(60, y), Vector2.RIGHT, "drunk_idle", 0.0)
+		_spawn(index, Player.Form.FIGHTER, Vector2(100, y), Vector2.UP, "drunk_idle", 0.0)
+		_spawn(index, Player.Form.FIGHTER, Vector2(140, y), Vector2.RIGHT, "drunk_walk", 0.25)
+		_spawn(index, Player.Form.FIGHTER, Vector2(180, y), Vector2.DOWN, "drunk_walk", 0.75)
+		_spawn(index, Player.Form.FIGHTER, Vector2(220, y), Vector2.RIGHT if row == 0 else Vector2.DOWN, "drunk_punch", 0.15)
+		_spawn(index, Player.Form.FIGHTER, Vector2(260, y), Vector2.RIGHT if row == 0 else Vector2.DOWN, "drunk_punch", 0.5)
+		_spawn(index, Player.Form.FIGHTER, Vector2(300, y), Vector2.RIGHT if row == 0 else Vector2.DOWN, "drink", 0.0)
+	var y2: int = FORM_ROWS[2] + 16
+	for k in range(2):
+		var js := _spawn(3 + k, Player.Form.JIANGSHI, Vector2(40 + k * 70, y2), Vector2.RIGHT, "js_stand", 0.0)
+		js._knocked_left = 3.0
+		js._knock_side = 1.0 if k == 0 else -1.0
+	var jar := WineJar.new()
+	jar.position = Vector2(200, y2)
+	add_child(jar)
+	_spawn(1, Player.Form.HUMAN, Vector2(216, y2 + 2), Vector2.LEFT, "drink", 0.0)
+
+
+func _spawn(index: int, f: Player.Form, pos: Vector2, face: Vector2, pose: String, t: float) -> Player:
 	var p := PLAYER.instantiate() as Player
 	p.player_index = index
 	p.position = pos
@@ -70,12 +99,15 @@ func _spawn(index: int, f: Player.Form, pos: Vector2, face: Vector2, pose: Strin
 	p.form = f
 	p.facing = face
 	p.pose_override = pose
+	if f == Player.Form.FIGHTER and p.has_method("drunk_left"):
+		p._drunk_left = Player.DRUNK_TIME
 	if t >= 0.0:
 		p.pose_time = t
 	elif _out != "":
 		p.pose_time = SNAP_TIME.get(pose, 0.0)
 	else:
 		_animated.append(p)
+	return p
 
 
 func _process(_delta: float) -> void:
@@ -90,16 +122,19 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 320, 180), Palette.STONE_LIGHT)
-	var rows: Array = FORM_ROWS if _sheet == "forms" else ROW_FEET
+	var rows: Array = {"forms": FORM_ROWS, "fighter": FIGHTER_ROWS}.get(_sheet, ROW_FEET)
 	for y: int in rows:
 		draw_rect(Rect2(0, y, 320, 1), Palette.STONE_DARK)
 		draw_rect(Rect2(0, y + 1, 320, 1), Palette.STONE)
-	var labels: Array = POSES if _sheet != "forms" else FORM_COLUMNS
+	var labels: Array = {"forms": FORM_COLUMNS, "fighter": FIGHTER_COLUMNS}.get(_sheet, POSES)
 	for i in range(labels.size()):
 		var label: String = String(labels[i]).to_upper()
 		var x := 20 + i * COL_W - PixelFont.text_width(label) / 2.0
 		PixelFont.draw_text(self, Vector2(floorf(x), 2), label, Palette.INK_SOFT)
-	if _sheet == "forms":
+	if _sheet == "fighter":
+		PixelFont.draw_text(self, Vector2(2, FIGHTER_ROWS[2] + 4), "KNOCKED DOWN (3 PUNCHES)", Palette.STONE_DARK)
+		PixelFont.draw_text(self, Vector2(180, FIGHTER_ROWS[2] + 4), "CAFE WINE JAR", Palette.STONE_DARK)
+	elif _sheet == "forms":
 		for row in range(4):
 			var row_name: String = ["HUMAN", "JIANGSHI", "WEREWOLF", "TAOIST"][row]
 			PixelFont.draw_text(self, Vector2(2, FORM_ROWS[row] + 3), row_name, Palette.STONE_DARK)
@@ -115,7 +150,7 @@ func _capture() -> void:
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
 	DirAccess.make_dir_recursive_absolute(_out)
-	var file := "form_sheet" if _sheet == "forms" else "pose_sheet"
+	var file := {"forms": "form_sheet", "fighter": "fighter_sheet"}.get(_sheet, "pose_sheet") as String
 	image.save_png(_out.path_join(file + ".png"))
 	var big := image.duplicate() as Image
 	big.resize(image.get_width() * 4, image.get_height() * 4, Image.INTERPOLATE_NEAREST)

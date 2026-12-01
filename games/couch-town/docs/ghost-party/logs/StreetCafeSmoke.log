@@ -1,0 +1,69 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+  ok   Viewport width 320
+  ok   Viewport height 180
+  ok   Stretch mode viewport
+  ok   Stretch aspect keep
+  ok   Integer scaling
+  ok   Nearest texture filter
+  ok   Snap 2D transforms to pixel
+  ok   Snap 2D vertices to pixel
+  ok   Game renders at 320x180 (got (320.0, 180.0))
+  ok   Action p1_left exists
+  ok   Action p1_right exists
+  ok   Action p1_up exists
+  ok   Action p1_down exists
+  ok   Action p1_interact exists
+  ok   Action p1_transform exists
+  ok   Action p2_left exists
+  ok   Action p2_right exists
+  ok   Action p2_up exists
+  ok   Action p2_down exists
+  ok   Action p2_interact exists
+  ok   Action p2_transform exists
+  ok   P2 uses arrow keys and its assigned gamepad (actual device 7)
+  ok   P1 does not share P2's keys
+  ok   Church stands at the west end
+  ok   Temple stands at the east end
+  ok   Church is west of the players and the temple east
+  ok   Street is long enough for both buildings
+  ok   Both players exist
+  ok   F2 two-player mode: P2 is not AI
+  ok   Roof covers the café while everyone is outside
+  ok   P1 reaches the chair at table A
+  ok   P2 reaches the other chair at table A
+  ok   Roof fades out when players are inside
+  ok   P1 sits at table A
+  ok   P2 sits at table A
+  ok   Level sees both at the same table
+  ok   Table A shows the together cue
+  ok   together_changed fired for table A
+  ok   Seated player does not move with input
+  ok   Change key does nothing while seated
+  ok   P1 stands up
+  ok   P2 is still seated after P1 stands
+  ok   Together cue clears when one leaves
+  ok   together_changed fired off for table A
+  ok   P1 walks back out to the street
+  ok   Roof stays open while P2 is inside
+  ok   Leash stops P1 before leaving the shared frame (x=244.0)
+  ok   P1 was stopped by the leash, not something else
+  ok   P2 stands up
+  ok   Roof closes again when everyone has left
+  ok   Both players are walking again
+  ok   P1 starts as a human
+  ok   A quick tap of the change key does nothing (you have to hold it)
+  ok   Holding the change key for 0.5 s starts the change
+  ok   Player stands still while the change puff plays
+  ok   Keeping the key held does not change you a second time
+  ok   First change press turns P1 into a jiangshi
+  ok   P2 is not affected by P1's change key
+  ok   Jiangshi travels by hopping (moved 76.5 px)
+  ok   Jiangshi moves in the air and pauses on landing (39 air / 21 ground frames)
+  ok   Jiangshi lifts off the ground while hopping
+  ok   Second change press turns P1 into a werewolf
+  ok   Werewolf runs faster than a human (98.3 vs 62.9 px)
+  ok   Third change press turns P1 back into a human
+  ok   P2's change key works on its own
+  ok   Camera framed both players on every frame (0 bad frames)
+PASS couch-town street_cafe_smoke

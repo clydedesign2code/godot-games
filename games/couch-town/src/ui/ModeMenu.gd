@@ -1,16 +1,18 @@
 extends Node2D
 
-## 開場選單：選一種玩法試試看。上下（W/S、方向鍵）選、E／Enter 開始，或直接按 1／2／3。
+## 開場選單：四個輸入槽都能選擇，或直接按主鍵盤 1／2／3／4。
 ## 在任何模式裡按 Esc 都會回到這裡。
 
 const PLAYER := preload("res://src/entities/player/Player.tscn")
 const MODES := [
-	{"key": "1", "title": "NIGHT ROUNDS", "line": "SOMEONE IS BITTEN. SEAL THEM OR LAST TILL DAWN",
+	{"key": "1", "title": "NIGHT ROUNDS", "line": "SEAL THEM OR LAST TILL DAWN",
 		"scene": "res://src/modes/NightRounds.tscn"},
-	{"key": "2", "title": "ROOM BY ROOM", "line": "TAOIST HERO CLEARS THE STREET TO THE TEMPLE",
+	{"key": "2", "title": "ROOM BY ROOM", "line": "CLEAR THE STREET TO THE TEMPLE",
 		"scene": "res://src/modes/RoomByRoom.tscn"},
 	{"key": "3", "title": "FREE TOWN", "line": "LIVE IN TOWN. NO GOAL, JUST PLAY",
 		"scene": "res://src/levels/street_cafe/StreetCafe.tscn"},
+	{"key": "4", "title": "GHOST PARTY", "line": "4 PLAYERS. DIE, POSSESS, PUSH",
+		"scene": "res://src/modes/GhostParty.tscn"},
 ]
 
 var selected := 0
@@ -18,6 +20,8 @@ var _stars: Array[Vector2] = []
 
 
 func _ready() -> void:
+	# 四人試作可能保留 P1/P2 為鍵盤；返回選單恢復一般分配，舊模式仍從 P1/P2 用手把。
+	PlayerControls.reset_devices()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	for i in range(40):
@@ -38,32 +42,48 @@ func _spawn(pos: Vector2, f: Player.Form, face: Vector2, pose: String, index: in
 	p.pose_time = 0.0
 
 
+var _starting := false
+
+
 func _process(_delta: float) -> void:
-	for a in [&"p1_up", &"p2_up", &"ui_up"]:
-		if Input.is_action_just_pressed(a):
-			selected = (selected + MODES.size() - 1) % MODES.size()
-	for a in [&"p1_down", &"p2_down", &"ui_down"]:
-		if Input.is_action_just_pressed(a):
-			selected = (selected + 1) % MODES.size()
-	for a in [&"p1_interact", &"p2_interact", &"ui_accept"]:
-		if Input.is_action_just_pressed(a):
-			start(selected)
+	# 一個實體方向鍵可能同時匹配 p2_down 和 ui_down；先合併成一次意圖。
+	var up := _pressed_any("up", &"ui_up")
+	var down := _pressed_any("down", &"ui_down")
+	if up != down:
+		selected = posmod(selected + (1 if down else -1), MODES.size())
+	if _pressed_any("interact", &"ui_accept"):
+		start(selected)
 	queue_redraw()
+
+
+func _pressed_any(verb: String, fallback: StringName) -> bool:
+	if Input.is_action_just_pressed(fallback):
+		return true
+	for slot in range(1, PlayerControls.PLAYER_COUNT + 1):
+		if Input.is_action_just_pressed(PlayerControls.action(slot, verb)):
+			return true
+	return false
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo:
 		match key.keycode:
-			KEY_1, KEY_KP_1:
+			KEY_1:
 				start(0)
-			KEY_2, KEY_KP_2:
+			KEY_2:
 				start(1)
-			KEY_3, KEY_KP_3:
+			KEY_3:
 				start(2)
+			KEY_4:
+				start(3)
 
 
+## Enter 同時是 P2 互動鍵和選單確認鍵，同一幀會呼叫兩次；只換一次場景。
 func start(index: int) -> void:
+	if _starting or not is_inside_tree():
+		return
+	_starting = true
 	get_tree().change_scene_to_file(MODES[index]["scene"])
 
 

@@ -1,0 +1,31 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+  ok   There is a wine jar in the café
+  ok   ...by the counter at the back of the café
+  ok   Standing by the jar shows a DRINK prompt
+  ok   Drinking turns you into the drunken-fist fighter
+  ok   Drinking takes one bowl (2 of 3 left)
+  ok   You stay drunk for about 45 s
+  ok   The fighter still counts as a person
+  ok   No DRINK prompt once you are drunk
+  ok   Near a jiangshi the fighter sees a DRUNKEN FIST prompt
+  ok   Q throws a drunken punch
+  ok   A punch knocks the jiangshi back (18 px)
+  ok   ...but does no damage
+  ok   Q does not change your form while you are the fighter
+  ok   The third punch knocks the jiangshi down
+  ok   ...it lies flat on the ground
+  ok   A knocked-down jiangshi stays down for a moment
+  ok   ...then it gets back up
+  ok   Twenty punches still can't kill a jiangshi (only the sword can)
+  ok   The fighter can hold their breath too
+  ok   When the drink wears off you are a person again
+  ok   An empty jar tells you how long until the next bowl
+  ok   ...and offers no DRINK
+  ok   You can't drink from an empty jar
+  ok   After the cooldown one new bowl is poured
+  ok   Bite 1: the fighter shrugs it off
+  ok   Bite 2: the fighter shrugs it off
+  ok   The 3rd bite infects the fighter
+  ok   An ordinary person is infected by one bite
+PASS couch-town fighter_smoke

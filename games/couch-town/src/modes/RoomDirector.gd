@@ -29,8 +29,14 @@ var _gates := {}
 var _message := ""
 var _message_t := 0.0
 var _ghost_respawn := -1.0
+var _over_t := 0.0
+
+## 過關／失敗後要等這麼久才能按「再玩一次」（免得手上正在按的鍵把結果跳掉）。
+const RESULT_LOCK := 1.2
 
 
+## 這個模式的規則（不能自己變身、不能上香變回人…）不寫在這裡：
+## RoomByRoom.tscn 把關卡的 mode 設成 ROOMS，關卡進場時照 Rules 的規則表套用。
 func _ready() -> void:
 	level.allow_mode_keys = false
 	hud.draw.connect(_draw_hud)
@@ -44,7 +50,6 @@ func _begin() -> void:
 	level.brain.release()
 	p2.ai_controlled = true
 	p2.set_away(true)
-	(level.get_node("World/Censer") as Landmark).interact_enabled = false
 	hero = level.player(1)
 	hero.set_form(Player.Form.TAOIST)
 	hero.global_position = Vector2(60, 190)
@@ -58,7 +63,7 @@ func _begin() -> void:
 	_close_gate(ROOMS[1].end.x)
 	_close_gate(ROOMS[2].end.x)   # 地圖東邊多了墓園；房間模式不開放
 	_spawn_room(0)
-	_say("ROOM 1: SEAL OR CUT DOWN THE JIANGSHI", 3.0)
+	_say("ROOM 1: CUT DOWN JIANGSHI. SWORD BREAKS SEALS", 3.0)
 
 
 # ─── 房間與柵欄 ───
@@ -106,12 +111,10 @@ func _spawn_room(i: int) -> void:
 		brain.role = "townsfolk"
 		brain.npc_index = p.player_index
 		brain.react = false
-		brain.can_revert = false
 		brain.roam_rect = r
 		level.add_child(brain)
 		brain.setup(level, p, level.camera)
 		brain.force("prowl")
-		brain._monster_left = INF
 		p.died.connect(_on_monster_died)
 		monsters.append(p)
 	if two_player:
@@ -195,15 +198,18 @@ func set_two_player(on: bool) -> void:
 			p2.set_form(Player.Form.JIANGSHI)
 		_place_ghost()
 		_say("P2 IS A JIANGSHI. CATCH THE HERO TO SWAP!", 2.5)
-		level.get_node("ControlsHint").call("_on_mode_changed", true)
 	else:
 		if hero == p2:
-			# P2 正在當英雄：把英雄還給 P1
+			# P2 正在當英雄：把英雄還給 P1（P1 剛好被砍倒也一樣，就在英雄現在的位置回來）
 			var t := p2.talismans
-			level.player(1).set_form(Player.Form.TAOIST)
-			level.player(1).talismans = t
-			hero = level.player(1)
+			var p1 := level.player(1)
+			if p1.dead:
+				p1.revive(p2.global_position)
+			p1.set_form(Player.Form.TAOIST)
+			p1.talismans = t
+			hero = p1
 		ghost = null
+		_ghost_respawn = -1.0
 		p2.ai_controlled = true
 		p2.set_away(true)
 		p2.set_form(Player.Form.HUMAN)
@@ -229,6 +235,8 @@ func _physics_process(delta: float) -> void:
 	if hero == null:
 		return
 	_message_t = maxf(0.0, _message_t - delta)
+	if state in ["win", "lost"]:
+		_over_t += delta
 	if state == "open" and room < ROOMS.size() - 1 and hero.global_position.x > ROOMS[room].end.x + 24.0:
 		_enter_room(room + 1)
 	if state == "temple":
@@ -247,8 +255,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if key.keycode == KEY_F2 and state not in ["win", "lost"]:
 		set_two_player(not two_player)
-	elif state in ["win", "lost"] and key.keycode in [KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+	elif can_continue() and key.keycode in [KEY_E, KEY_ENTER, KEY_KP_ENTER]:
 		get_tree().reload_current_scene()
+
+
+func can_continue() -> bool:
+	return state in ["win", "lost"] and _over_t >= RESULT_LOCK
 
 
 ## 底部操作提示（ControlsHint 會來問）。
@@ -285,5 +297,6 @@ func _draw_hud() -> void:
 		var head := "THE TEMPLE IS SAFE!" if state == "win" else "THE HERO FELL"
 		hud.draw_rect(Rect2(0, 66, w, 44), Color(Palette.INK, 0.8))
 		PixelFont.draw_text(hud, Vector2(floorf((w - PixelFont.text_width_scaled(head, 2)) / 2.0), 72), head, Palette.MUSTARD, Palette.VERMILION_DARK, 2)
-		var line := "E / ENTER  PLAY AGAIN    ESC  MENU"
-		PixelFont.draw_text(hud, Vector2(floorf((w - PixelFont.text_width(line)) / 2.0), 94), line, Palette.PAPER, Palette.INK)
+		if can_continue():
+			var line := "E / ENTER  PLAY AGAIN    ESC  MENU"
+			PixelFont.draw_text(hud, Vector2(floorf((w - PixelFont.text_width(line)) / 2.0), 94), line, Palette.PAPER, Palette.INK)

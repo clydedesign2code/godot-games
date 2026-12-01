@@ -50,6 +50,17 @@ func can_interact(p: Player) -> bool:
 	return p.form == Player.Form.TAOIST and p.talismans < Player.TALISMANS and stock > 0
 
 
+func interact_prompt(_p: Player) -> Array:
+	return ["TAKE TALISMANS (%d ON TABLE)" % stock, false]
+
+
+## 桌上空了：告訴道士下一張還要等多久。
+func idle_note(p: Player) -> String:
+	if stock == 0 and p.form == Player.Form.TAOIST and p.talismans < Player.TALISMANS:
+		return "NEW TALISMAN IN %dS" % int(ceil(next_in()))
+	return ""
+
+
 func interact(p: Player) -> void:
 	if not can_interact(p):
 		return

@@ -10,17 +10,20 @@ extends Node2D
 ## 舊墓的位置（擋路）。
 @export var old_tombs: Array[Vector2] = [Vector2(-62, -74), Vector2(0, -88), Vector2(62, -74)]
 ## 空墓穴的位置。
-@export var plots: Array[Vector2] = [Vector2(-60, -30), Vector2(0, -42), Vector2(60, -30)]
+@export var plots: Array[Vector2] = [Vector2(-48, -42), Vector2(48, -42), Vector2(-48, -12), Vector2(48, -12)]
 ## 抬著棺材離墓穴多近才埋得下去。
 @export var bury_reach := 22.0
 
 var filled: Array[bool] = []
+## 埋葬對象重新在家醒來後，空出的墓穴可再使用；不累積無上限的墓穴。
+var _occupants: Array[WeakRef] = []
 
 
 func _ready() -> void:
 	z_index = -4
 	filled.resize(plots.size())
 	filled.fill(false)
+	_occupants.resize(plots.size())
 	if Engine.is_editor_hint():
 		return
 	add_to_group("graveyard")
@@ -34,6 +37,19 @@ func _ready() -> void:
 		body.position = t + Vector2(0, -4)
 		body.add_child(shape)
 		add_child(body)
+
+
+func _physics_process(_delta: float) -> void:
+	if Engine.is_editor_hint():
+		return
+	for i in range(_occupants.size()):
+		if not filled[i] or _occupants[i] == null:
+			continue
+		var occupant := _occupants[i].get_ref() as Player
+		if occupant == null or not occupant.dead or not occupant.buried:
+			filled[i] = false
+			_occupants[i] = null
+			queue_redraw()
 
 
 func plot_global(i: int) -> Vector2:
@@ -60,9 +76,10 @@ func any_free_plot(pos: Vector2) -> int:
 	return nearest_free_plot(pos, INF)
 
 
-func fill(i: int) -> void:
+func fill(i: int, occupant: Player = null) -> void:
 	if i >= 0 and i < filled.size():
 		filled[i] = true
+		_occupants[i] = weakref(occupant) if occupant != null else null
 		queue_redraw()
 
 

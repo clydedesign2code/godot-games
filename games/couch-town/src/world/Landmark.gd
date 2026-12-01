@@ -18,10 +18,8 @@ enum Kind { CHURCH, TEMPLE, CENSER }
 
 var _smoke_phase := 0
 var _hint := false
-## 香爐：站在這個距離內按互動就能上香。
+## 香爐：站在這個距離內按互動就能上香（哪種玩法能上香見 Rules.incense）。
 var interact_reach := 14.0
-## 模式可以關掉上香（房間模式裡主角一開始就是道士，不讓他在廟裡變回人）。
-var interact_enabled := true
 
 
 func _ready() -> void:
@@ -47,7 +45,7 @@ func current_taoist() -> Player:
 
 
 func can_interact(p: Player) -> bool:
-	if kind != Kind.CENSER or not interact_enabled or p.is_transforming() or p.is_sitting():
+	if kind != Kind.CENSER or not Rules.incense or p.is_transforming() or p.is_sitting():
 		return false
 	if p.form == Player.Form.TAOIST:
 		return true
@@ -58,6 +56,22 @@ func interact(p: Player) -> void:
 	if not can_interact(p):
 		return
 	p.start_ritual(Player.Form.HUMAN if p.form == Player.Form.TAOIST else Player.Form.TAOIST)
+
+
+func interact_prompt(p: Player) -> Array:
+	return ["BE HUMAN AGAIN" if p.form == Player.Form.TAOIST else "LIGHT INCENSE: TAOIST", false]
+
+
+## 站在香爐前卻不能上香：說明為什麼（之前什麼都不顯示，看起來像壞掉）。
+func idle_note(p: Player) -> String:
+	if kind != Kind.CENSER or not Rules.incense or p.is_sitting():
+		return ""
+	if p.form == Player.Form.FIGHTER:
+		return "TOO DRUNK TO LIGHT INCENSE"
+	var taoist := current_taoist()
+	if p.form == Player.Form.HUMAN and taoist != null and taoist != p:
+		return "P%d IS THE TAOIST. ONLY ONE AT A TIME" % taoist.player_index
+	return ""
 
 
 func _animated() -> bool:
