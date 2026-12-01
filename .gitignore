@@ -35,3 +35,9 @@ games/*/export_presets.cfg
 
 # Driflow is maintained in its own private GitHub repository.
 /games/Driflow/
+
+# Private prototype: kept out of this public repository.
+/games/tobis-musical-adventure/
+
+# Pixel Adventure (Popochiu) is kept in its own private GitHub repository.
+/games/pixel-adventure/

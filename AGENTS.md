@@ -21,6 +21,7 @@ godot-games/
 │   ├── 2d-avg/         ← 2D 像素探索解謎冒險（Animal Well 式，原 _Godot_2D_AVG）
 │   ├── couch-town/     ← 多人小鎮機制原型（同屏雙人、像素風，暫定名）
 │   ├── Driflow/        ← 2.5D 橫向探索冒險，3D 外觀（獨立私有 repo，本 repo 忽略）
+│   ├── pixel-adventure/ ← 2D 劇情探索冒險，Popochiu 點擊式（暫名；獨立私有 repo，本 repo 忽略）
 │   ├── udemy-frogger/  ← Udemy 課程：Frogger 複製版（已完成）
 │   └── udemy-metroid/  ← Udemy 課程：Metroid-like（起始包，待實作）
 └── shared/           ← 預留跨遊戲共用資源
@@ -31,11 +32,21 @@ godot-games/
 - `games/Driflow/`：2.5D 橫向探索冒險，3D 外觀（2D 物理與碰撞，低模 3D 呈現；獨立私有 repo，規則見其 `AGENTS.md`）
 - 每次任務先確認是哪一款；兩者的程式、素材、規則與決策日誌互不混用。
 
+**資源優先級（2026-11-26，用戶指定）**：多個 session 共用同一個 Pro 方案額度。優先順序：**Driflow ＞ Tobi（`tobis-musical-adventure`）＞ 友愛鎮（`couch-town`）**。
+- Driflow：照常進行，不設上限。
+- Tobi：開始較大的工作前用 `get_usage` 看 5 小時額度；用到 85% 以上就停下來，告訴用戶等額度重置。
+- 友愛鎮：改用 Opus、medium effort；5 小時額度用到 70% 以上就停下來等。
+- 閒置的 session 不耗額度；同時跑的 session 越多，5 小時額度消耗越快。2d-avg 本次未排入。
+
 **原則**：每個 `games/<name>/` 都包含完整 `project.godot`，可被 Godot 編輯器直接開啟，路徑全部為 `res://` 相對路徑，互不干擾。
 
 處理 `games/Driflow/` 時，先讀 `games/Driflow/AGENTS.md`，依其中的動作驗收場景執行回歸。
 
+處理 `games/tobis-musical-adventure/` 時，先讀 `games/tobis-musical-adventure/AGENTS.md`；該專案為私有，設計內容不寫進本 repo 的任何已追蹤檔案。
+
 處理 `games/couch-town/` 時，先讀 `games/couch-town/DESIGN.md`（像素規格、操作、切片範圍、未決定事項）。它是獨立的新專案，不是 Driflow 也不是 2d-avg；擴大範圍前先問用戶。
+
+處理 `games/pixel-adventure/` 時，先讀 `games/pixel-adventure/README.md`。它是獨立私有 repo（`clydedesign2code/pixel-adventure`，本 repo 的 `.gitignore` 忽略整個資料夾），commit 與 push 都在那個資料夾裡做；設計內容不寫進本 repo 的已追蹤檔案。它是獨立的新專案（Popochiu 點擊式冒險框架），不是 2d-avg（2d-avg 也裝了 Popochiu，但是不同的遊戲），程式、素材與決策互不混用。操作與解謎規則還沒定，目前只做一個房間驗證；擴大範圍前先問用戶。測試：`PIXEL_ADV_TEST=1` 加 headless 執行主場景，應印出 `PLAYER_START`、`PLATFORM_WALK_PASS`、`TIMETABLE_WALK_PASS`。
 
 ---
 
@@ -46,6 +57,8 @@ godot-games/
 | `games/2d-avg/` | Godot 4.6 | Dialogic 2.0、Popochiu 2.1.1 | GDScript | 原創 2D 探索解謎（Animal Well 式），並行主線 |
 | `games/couch-town/` | Godot 4.6（Compatibility） | — | GDScript | 原創多人小鎮機制原型；同屏雙人；320×180 像素、整數縮放 |
 | `games/Driflow/` | Godot 4.6.2 | — | GDScript | 原創 2.5D 橫向探索冒險（3D 外觀），獨立私有 repo，並行主線 |
+| `games/pixel-adventure/` | Godot 4.6.2（Compatibility） | Popochiu 2.1.1 | GDScript | 原創 2D 劇情探索冒險（點擊式，暫名），獨立私有 repo；320×180、整數縮放；目前一個房間 |
+| `games/tobis-musical-adventure/` | Godot 4.6（Compatibility） | — | GDScript | 私有原型，不提交回本 repo；見其 `AGENTS.md` |
 | `games/udemy-frogger/` | Godot 4 | — | GDScript | Udemy 課程習作，已完成 |
 | `games/udemy-metroid/` | Godot 4 | — | GDScript | Udemy 課程習作，起始包待實作 |
 
@@ -60,16 +73,54 @@ godot-games/
 
 ---
 
+## 外部參考：機制點子（Notion）
+
+找「之前聊過哪些點子」時，先開 Notion「Clyde Knowledge System → Game Lab →」[索引｜我的機制點子](https://app.notion.com/p/41cc42073e338188a1c3e9983694254f)。它列了光、感知、日夜調查、溫室、交通住宿與探索範圍，並連到各篇原始企劃。
+
+- 光、太陽帆、偏振、導光：[《光》核心玩法總綱](https://app.notion.com/p/3c1c42073e33816eb94ae70662794e09)
+- Driflow 的透明傘＋四種感知能力：[傘與感知原型交接](https://app.notion.com/p/41cc42073e33811c84ece6da9b447d1c)
+
+點子頁只是記錄，不等於已採用；要用進遊戲前先跟用戶確認，並分清是 2d-avg 還是 Driflow。
+
+---
+
 ## 推薦技能組合
 
 - `stylized-diorama-art`（場景／角色美術指導：光色、形體、迭代自審；Claude Code 與 Codex 共用）
 - `character-prop-sop`（人物／物品製作 SOP：參考、規格檔、遊戲姿勢自動量測、使用者閘門）
-- `godot_expert`（Godot 4 架構、GDScript、像素渲染）
+- `visual-polish-sop`（全專案共用的視覺優化流程：拆物件清單 → 依優先級一次優化一個 → 對照專案色彩／造型原則檢查一致性 → 使用者確認；目前風格「精緻簡單」，材質用網點與輕微漸變）
+- `pdc-review`（謎題依賴圖：從目標倒推前置條件、AND／OR、並行路線、線索與死局審查、實作驗收案例；2d-avg 與 Driflow 共用）
+- `godot_expert`（我們在 Godot 4.6.2 實際踩過的坑與做法，依主題分組：測試與擷取、渲染、輸入與 GUI、GDScript 與場景檔、物理與關卡、角色動作與 IK、聲音、Blender；寫或測 Godot 程式前先查。通用系統做法讀 `vendor/godotprompter`）
+- `vendor/godotprompter/*`（外部收錄、已審查：`save-load`、`input-handling`、`camera-system`、`audio-system`、`assets-pipeline`、`godot-grill`；先讀同資料夾 `VENDOR.md` 的使用規則：專案規則優先、我們用 Godot 4.6 所以 4.7 的內容不適用、只用 GDScript）
 - `self_improving_agent`（自我進化、復盤）
 
 ---
 
 ## 📜 決策與進度日誌
+
+### 2026-11-30 | 新增 `games/pixel-adventure/`（Popochiu 點擊式冒險，暫名）
+- **用戶**：新增了這個專案，請 Agent 跟進
+- **做法**（Agent）：登記到本檔與 `CLAUDE.md` 的遊戲目錄、技術棧與處理說明。Popochiu 2.1.1 和 2d-avg 裡的那份逐檔相同，是同一個外掛，沒有另外審查
+- **驗收**：headless 匯入與執行主場景都是 exit 0，沒有遊戲腳本錯誤；專案自己的 `PIXEL_ADV_TEST` 測試三項 PASS。警告只有三種：Popochiu 編輯器檔案的舊 UID（改用路徑載入，不影響）、沒裝 Aseprite（只有用 Aseprite 匯入時才需要）、結束時的資源洩漏提示
+- **用戶決定**（「Own private repo」）：像 Driflow／Tobi 一樣獨立成私有 repo。Agent 建了 `clydedesign2code/pixel-adventure`（私有），第一個 commit `b39269c` 已 push；本 repo 的 `.gitignore` 加上 `/games/pixel-adventure/`
+
+### 2026-11-26 | couch-town 整體 review：系統性問題直接修、機制問題列給用戶
+- **用戶**：整體 review 機制問題與系統性問題；系統性的直接優化
+- **做法**：每種玩法的規則改成一張規則表（`src/core/Rules.gd`，關卡進場時套用，不用各模式自己開關、記得還原）；倒下／復活／破棺／換型態時把所有進行中的動作歸零；「按互動會做什麼」只算一次，提示和按鍵用同一個結果，互動的東西自己提供提示文字與「現在用不了的原因」；AI 卡住偵測不再被重新規劃歸零，新增格子尋路（`src/npc/NavGrid.gd`）讓 AI 隔牆、逃到屋後也繞得回來；F2 交接、夜晚回合計數與結果畫面的漏洞。清單見 `games/couch-town/DESIGN.md`「整體 review」
+- **驗收**：新增 `SystemSmoke`（修之前 12 項失敗），八套測試全 PASS；`tests/run_all.sh` 一次跑完
+- **待定**：九個設計層面的機制問題（道士太關鍵、天亮太容易、憋氣太強、狼人沒有剋制…）列在 DESIGN.md「未決定」，沒有改
+
+### 2026-11-25 | couch-town 變身鍵：不會再不小心變身
+- **用戶**：老是不小心按到變身，結果遊戲說「THE TOWN FELL」
+- **原因**：夜晚回合還留著自由小鎮的「按 Q 換型態」，一按就自己變殭屍（還能按兩下變回人）
+- **做法**：夜晚回合、一間一間關掉自己變身（`Player.allow_change`），只有被咬才變殭屍；自由小鎮改成按住 0.5 秒才變、頭上有進度條；夜晚回合的操作說明改成沒有 CHANGE。順手修了選單按 Enter 會觸發兩次換場景
+- **驗收**：七套測試全 PASS
+
+### 2026-11-25 | couch-town 醉拳師傅
+- **用戶**：選做醉拳師傅——當不了道士的人去喝酒就打醉拳；能把殭屍打退、打倒，但殺不死；要被咬三下才感染
+- **做法**：咖啡廳櫃台旁的酒甕喝一口就變身，醉 45 秒、走路會晃，酒退變回人；酒有限（用戶補充）：一甕 3 碗全鎮共用、每 30 秒補一碗；變身鍵改成出拳：打退、連中三拳打倒 3.5 秒、不扣血（只有桃木劍殺得死）。原創造型（白背心、黑功夫褲、玩家色頭帶與腰帶、酒葫蘆），不用真人的名字或招牌造型
+- **驗收**：新增 `FighterSmoke`，八套測試全 PASS
+- **待定**：數字要不要調、AI 鎮民會不會自己喝
 
 ### 2026-11-25 | couch-town 棺材、墓園、按鍵提示、補符
 - **用戶**：按鍵常搞不清楚 → 頭上直接寫「[鍵] 做什麼」；殭屍砍倒後封進中式棺材，抬去墓園埋；封久了打開會跳出來，沒埋會自己破棺；最多四人一起抬、人越多越快；符咒一開始五張，用完去宮廟拿，生成有冷卻
@@ -117,6 +168,10 @@ godot-games/
 - **像素規格**：對標 *Crawl*（Powerhoof）的簡單像素風，只學風格不用其素材。320×180、`stretch=viewport`／`aspect=keep`／`scale_mode=integer`、Nearest、2D 像素對齊、16px 格、原創調色盤（`src/core/Palette.gd`；角色與配色見上方「couch-town 美術提升」）。Crawl 查得到的只有「畫面高約 150 px、怪物 5–10 px、sprite 可離格／縮放／旋轉」；英雄尺寸、tile、調色盤查不到
 - **切片 1**：街道＋咖啡廳灰盒；兩人一起進店坐下、各自離開；鏡頭不縮放，用牽制保證同框。驗收：`tests/StreetCafeSmoke.tscn`（真實輸入動作＋每幀同框檢查）
 - **接續點**：先給用戶試玩，再決定下一步（例如一人變身、另一人拿剋制工具）；剋制表、地點、起源事件等延伸都還沒採納
+
+### 2026-11-22 | 新增私有原型 `games/tobis-musical-adventure/`
+- **決策**：用戶指示比照 Driflow 排除在本公開 repo 之外（根目錄 `.gitignore` 已加 `/games/tobis-musical-adventure/`）；遊戲內容、設計文件與決策日誌都放在該目錄自己的 `AGENTS.md`／`DESIGN.md`，不寫進本檔
+- **注意**：處理該目錄前先讀 `games/tobis-musical-adventure/AGENTS.md`；不得把其設計內容寫入本檔、`CLAUDE.md` 或 `.agents/` 技能檔
 
 ### 2026-11-22 | 2d-avg 與 Driflow 並行開發
 - **決策**：用戶明確：目前有兩款遊戲同時在做——2d-avg（2D 平面、類 *Animal Well*）與 Driflow（2.5D 橫向探索冒險、3D 外觀；用戶原稱「3D 偵探冒險」，依 Driflow 文件更正為此描述），兩者並行，以後不要搞混
