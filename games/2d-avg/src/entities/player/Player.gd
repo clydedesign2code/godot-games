@@ -94,6 +94,17 @@ func _simulate_locked_motion(delta: float) -> void:
 		velocity.y = 0.0
 	move_and_slide()
 
+## 由關卡設定鏡頭邊界（世界座標）。
+func set_camera_limits(bounds: Rect2i) -> void:
+	var cam := get_node_or_null("Camera2D") as Camera2D
+	if cam == null:
+		return
+	cam.limit_left = bounds.position.x
+	cam.limit_top = bounds.position.y
+	cam.limit_right = bounds.end.x
+	cam.limit_bottom = bounds.end.y
+	cam.reset_smoothing()
+
 func has_move_input() -> bool:
 	return not is_zero_approx(Input.get_axis("move_left", "move_right"))
 

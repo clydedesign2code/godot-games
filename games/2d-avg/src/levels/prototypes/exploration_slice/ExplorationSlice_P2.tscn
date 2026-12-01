@@ -1,0 +1,321 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://src/levels/prototypes/exploration_slice/ExplorationSlice.gd" id="1_slice"]
+[ext_resource type="PackedScene" path="res://src/entities/player/Player.tscn" id="2_player"]
+[ext_resource type="Script" path="res://src/components/environment/SolidBlock.gd" id="3_block"]
+[ext_resource type="Script" path="res://src/components/environment/ShortcutDoor.gd" id="4_door"]
+[ext_resource type="Script" path="res://src/components/environment/PlankSlot.gd" id="5_plank"]
+[ext_resource type="Script" path="res://src/components/environment/OverviewPoint.gd" id="6_overview"]
+[ext_resource type="Script" path="res://src/components/environment/LandmarkGlyph.gd" id="7_glyph"]
+
+[node name="ExplorationSliceP2" type="Node2D"]
+script = ExtResource("1_slice")
+camera_bounds = Rect2i(0, 400, 5000, 1400)
+fall_reset_y = 2000.0
+
+[node name="Background" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(-600, -700, 5600, -700, 5600, 3100, -600, 3100)
+color = Color(0.3216, 0.5137, 0.5608, 1.0)
+
+[node name="FarTown" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(0, 1100, 300, 900, 620, 1060, 980, 860, 1400, 1040, 1800, 880, 2300, 1060, 2700, 920, 3000, 1100, 3000, 1500, 0, 1500)
+color = Color(0.2471, 0.3765, 0.4314, 1.0)
+
+[node name="ForestBack" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(3000, 1260, 3150, 820, 3300, 1000, 3500, 700, 3750, 950, 4000, 640, 4300, 900, 4600, 680, 4900, 920, 5000, 780, 5000, 1500, 3000, 1500)
+color = Color(0.1843, 0.2902, 0.2667, 1.0)
+
+[node name="ShedBack" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(820, 1045, 1140, 1045, 1140, 1500, 820, 1500)
+color = Color(0.2980, 0.3412, 0.3647, 1.0)
+
+[node name="RoofMarks" type="Node2D" parent="."]
+script = ExtResource("7_glyph")
+strokes = Array[PackedVector2Array]([PackedVector2Array(250, 480, 2500, 1150), PackedVector2Array(2500, 1150, 2156, 760), PackedVector2Array(2500, 1150, 1999, 1288)])
+spacing = 130.0
+patch_size = Vector2(40, 26)
+color = Color(0.62, 0.36, 0.25, 0.42)
+noise_rect = Rect2(100, 450, 2600, 900)
+noise_count = 22
+
+[node name="Terrain" type="Node2D" parent="."]
+
+[node name="WallLeft" type="StaticBody2D" parent="Terrain"]
+position = Vector2(-60, 400)
+script = ExtResource("3_block")
+size = Vector2(60, 1400)
+surface_color = Color(0.5412, 0.5922, 0.6157, 1.0)
+body_color = Color(0.3412, 0.3882, 0.4157, 1.0)
+detail_seed = 1
+
+[node name="WallRight" type="StaticBody2D" parent="Terrain"]
+position = Vector2(5000, 400)
+script = ExtResource("3_block")
+size = Vector2(60, 1400)
+surface_color = Color(0.5412, 0.5922, 0.6157, 1.0)
+body_color = Color(0.3412, 0.3882, 0.4157, 1.0)
+detail_seed = 2
+
+[node name="Z4_Floor" type="StaticBody2D" parent="Terrain"]
+position = Vector2(0, 1500)
+script = ExtResource("3_block")
+size = Vector2(1140, 300)
+surface_color = Color(0.4667, 0.6078, 0.3922, 1.0)
+body_color = Color(0.2706, 0.3490, 0.3176, 1.0)
+detail_seed = 3
+
+[node name="ShedWall" type="StaticBody2D" parent="Terrain"]
+position = Vector2(1060, 1045)
+script = ExtResource("3_block")
+size = Vector2(80, 295)
+surface_color = Color(0.5412, 0.5922, 0.6157, 1.0)
+body_color = Color(0.3412, 0.3882, 0.4157, 1.0)
+detail_seed = 4
+
+[node name="Z3_YardFloor" type="StaticBody2D" parent="Terrain"]
+position = Vector2(200, 1025)
+script = ExtResource("3_block")
+size = Vector2(940, 20)
+surface_color = Color(0.6039, 0.5608, 0.3608, 1.0)
+body_color = Color(0.3529, 0.3294, 0.2510, 1.0)
+detail_seed = 5
+
+[node name="RoofPath" type="StaticBody2D" parent="Terrain"]
+position = Vector2(1140, 1025)
+script = ExtResource("3_block")
+size = Vector2(1160, 20)
+surface_color = Color(0.6902, 0.5137, 0.3098, 1.0)
+body_color = Color(0.4314, 0.3176, 0.2118, 1.0)
+detail_seed = 6
+one_way = true
+
+[node name="Z1_Alley" type="StaticBody2D" parent="Terrain"]
+position = Vector2(1140, 1500)
+script = ExtResource("3_block")
+size = Vector2(1460, 300)
+surface_color = Color(0.4667, 0.6078, 0.3922, 1.0)
+body_color = Color(0.2706, 0.3490, 0.3176, 1.0)
+detail_seed = 7
+
+[node name="Crate1" type="StaticBody2D" parent="Terrain"]
+position = Vector2(2150, 1405)
+script = ExtResource("3_block")
+size = Vector2(120, 20)
+surface_color = Color(0.6902, 0.5137, 0.3098, 1.0)
+body_color = Color(0.4314, 0.3176, 0.2118, 1.0)
+detail_seed = 8
+one_way = true
+
+[node name="Crate2" type="StaticBody2D" parent="Terrain"]
+position = Vector2(2000, 1310)
+script = ExtResource("3_block")
+size = Vector2(120, 20)
+surface_color = Color(0.6902, 0.5137, 0.3098, 1.0)
+body_color = Color(0.4314, 0.3176, 0.2118, 1.0)
+detail_seed = 9
+one_way = true
+
+[node name="Crate3" type="StaticBody2D" parent="Terrain"]
+position = Vector2(2150, 1215)
+script = ExtResource("3_block")
+size = Vector2(120, 20)
+surface_color = Color(0.6902, 0.5137, 0.3098, 1.0)
+body_color = Color(0.4314, 0.3176, 0.2118, 1.0)
+detail_seed = 10
+one_way = true
+
+[node name="Crate4" type="StaticBody2D" parent="Terrain"]
+position = Vector2(2000, 1120)
+script = ExtResource("3_block")
+size = Vector2(120, 20)
+surface_color = Color(0.6902, 0.5137, 0.3098, 1.0)
+body_color = Color(0.4314, 0.3176, 0.2118, 1.0)
+detail_seed = 11
+one_way = true
+
+[node name="Z2_DrainStep" type="StaticBody2D" parent="Terrain"]
+position = Vector2(2600, 1600)
+script = ExtResource("3_block")
+size = Vector2(100, 200)
+surface_color = Color(0.4196, 0.4902, 0.4157, 1.0)
+body_color = Color(0.2039, 0.2549, 0.2353, 1.0)
+detail_seed = 12
+
+[node name="Z2_DrainFloor" type="StaticBody2D" parent="Terrain"]
+position = Vector2(2700, 1700)
+script = ExtResource("3_block")
+size = Vector2(260, 100)
+surface_color = Color(0.4196, 0.4902, 0.4157, 1.0)
+body_color = Color(0.2039, 0.2549, 0.2353, 1.0)
+detail_seed = 13
+
+[node name="FarBank" type="StaticBody2D" parent="Terrain"]
+position = Vector2(2960, 1500)
+script = ExtResource("3_block")
+size = Vector2(490, 300)
+surface_color = Color(0.4667, 0.6078, 0.3922, 1.0)
+body_color = Color(0.2706, 0.3490, 0.3176, 1.0)
+detail_seed = 14
+
+[node name="Z5_CliffTop" type="StaticBody2D" parent="Terrain"]
+position = Vector2(3250, 1260)
+script = ExtResource("3_block")
+size = Vector2(1750, 140)
+surface_color = Color(0.3725, 0.5412, 0.3216, 1.0)
+body_color = Color(0.2392, 0.3098, 0.2706, 1.0)
+detail_seed = 15
+
+[node name="Z5_CliffBase" type="StaticBody2D" parent="Terrain"]
+position = Vector2(3450, 1400)
+script = ExtResource("3_block")
+size = Vector2(1550, 400)
+surface_color = Color(0.3725, 0.5412, 0.3216, 1.0)
+body_color = Color(0.2392, 0.3098, 0.2706, 1.0)
+detail_seed = 16
+
+[node name="ScaffoldPole0" type="Polygon2D" parent="Terrain"]
+polygon = PackedVector2Array(1996, 1025, 2002, 1025, 2002, 1500, 1996, 1500)
+color = Color(0.4314, 0.3176, 0.2118, 0.8)
+
+[node name="ScaffoldPole1" type="Polygon2D" parent="Terrain"]
+polygon = PackedVector2Array(2124, 1025, 2130, 1025, 2130, 1500, 2124, 1500)
+color = Color(0.4314, 0.3176, 0.2118, 0.8)
+
+[node name="ScaffoldPole2" type="Polygon2D" parent="Terrain"]
+polygon = PackedVector2Array(2146, 1215, 2152, 1215, 2152, 1500, 2146, 1500)
+color = Color(0.4314, 0.3176, 0.2118, 0.8)
+
+[node name="ScaffoldPole3" type="Polygon2D" parent="Terrain"]
+polygon = PackedVector2Array(2274, 1215, 2280, 1215, 2280, 1500, 2274, 1500)
+color = Color(0.4314, 0.3176, 0.2118, 0.8)
+
+[node name="ShortcutDoor" type="StaticBody2D" parent="."]
+position = Vector2(1060, 1340)
+script = ExtResource("4_door")
+inside_side = -1
+door_size = Vector2(80, 160)
+
+[node name="PlankBridge" type="Node2D" parent="."]
+script = ExtResource("5_plank")
+usage = "bridge"
+start = Vector2(2600, 1500)
+end = Vector2(2960, 1500)
+dev_toggle_key = 49
+
+[node name="PlankRamp" type="Node2D" parent="."]
+script = ExtResource("5_plank")
+usage = "ramp"
+start = Vector2(2960, 1500)
+end = Vector2(3250, 1260)
+dev_toggle_key = 50
+
+[node name="HangingThing" type="Node2D" parent="."]
+position = Vector2(3330, 1260)
+
+[node name="Trunk" type="Polygon2D" parent="HangingThing"]
+polygon = PackedVector2Array(-12, 0, 12, 0, 6, -420, -6, -420)
+color = Color(0.1686, 0.1843, 0.1647, 1.0)
+
+[node name="Branch" type="Polygon2D" parent="HangingThing"]
+polygon = PackedVector2Array(0, -380, -90, -410, -92, -400, 0, -366)
+color = Color(0.1686, 0.1843, 0.1647, 1.0)
+
+[node name="Rope" type="Line2D" parent="HangingThing"]
+points = PackedVector2Array(-80, -404, -80, -300)
+width = 3.0
+default_color = Color(0.8471, 0.8118, 0.7216, 1.0)
+
+[node name="Bundle" type="Polygon2D" parent="HangingThing"]
+polygon = PackedVector2Array(-98, -300, -62, -300, -58, -250, -80, -236, -102, -250)
+color = Color(0.9098, 0.7647, 0.3529, 1.0)
+
+[node name="SecretNookMarker" type="Polygon2D" parent="."]
+position = Vector2(3350, 1470)
+polygon = PackedVector2Array(-6, -18, 6, -22, 6, 6, -6, 10)
+color = Color(0.7882, 0.8392, 0.8784, 0.5)
+
+[node name="ObservationPost" type="Polygon2D" parent="."]
+position = Vector2(4750, 1260)
+polygon = PackedVector2Array(-8, 0, 8, 0, 8, -120, 30, -120, 30, -108, -8, -108)
+color = Color(0.8471, 0.8118, 0.7216, 1.0)
+
+[node name="OverviewCamera" type="Camera2D" parent="."]
+position = Vector2(2500, 1100)
+zoom = Vector2(0.384, 0.384)
+
+[node name="OverviewPoint" type="Area2D" parent="." node_paths=PackedStringArray("overview_camera")]
+position = Vector2(4600, 1260)
+script = ExtResource("6_overview")
+overview_camera = NodePath("../OverviewCamera")
+zone_size = Vector2(300, 140)
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+position = Vector2(2450, 1500)
+
+[node name="DevLabels" type="Node2D" parent="."]
+modulate = Color(1.0000, 1.0000, 1.0000, 0.45)
+
+[node name="L1" type="Label" parent="DevLabels"]
+offset_left = 1500
+offset_top = 1560
+offset_right = 1900
+offset_bottom = 1600
+theme_override_font_sizes/font_size = 28
+text = "1 後巷"
+
+[node name="L2" type="Label" parent="DevLabels"]
+offset_left = 2640
+offset_top = 1760
+offset_right = 3040
+offset_bottom = 1800
+theme_override_font_sizes/font_size = 28
+text = "2 排水溝"
+
+[node name="L3" type="Label" parent="DevLabels"]
+offset_left = 400
+offset_top = 960
+offset_right = 800
+offset_bottom = 1000
+theme_override_font_sizes/font_size = 28
+text = "3 廢棄院子"
+
+[node name="L4" type="Label" parent="DevLabels"]
+offset_left = 300
+offset_top = 1560
+offset_right = 700
+offset_bottom = 1600
+theme_override_font_sizes/font_size = 28
+text = "4 鐵皮屋後側"
+
+[node name="L5" type="Label" parent="DevLabels"]
+offset_left = 4300
+offset_top = 1200
+offset_right = 4700
+offset_bottom = 1240
+theme_override_font_sizes/font_size = 28
+text = "5 林緣高處"
+
+[node name="DeveloperOverlay" type="CanvasLayer" parent="."]
+
+[node name="Panel" type="ColorRect" parent="DeveloperOverlay"]
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 760.0
+offset_bottom = 150.0
+color = Color(0.0431373, 0.0588235, 0.0784314, 0.82)
+
+[node name="Label" type="Label" parent="DeveloperOverlay/Panel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_top = 12.0
+offset_right = -18.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.941176, 0.921569, 0.839216, 1)
+theme_override_font_sizes/font_size = 22
+text = "P2 LOOP GRAYBOX\nA / D Move   Shift Run   Space Jump   E Interact\n[1] plank bridge   [2] plank ramp   (dev stand-ins until P3)"
+vertical_alignment = 1
