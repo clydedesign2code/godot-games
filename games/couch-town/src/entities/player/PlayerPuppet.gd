@@ -14,7 +14,7 @@ extends RefCounted
 ##   側面 a = 近側（畫在身體前面）、b = 遠側；正面 a = 畫面右側、b = 畫面左側。
 
 const POSE_NAMES := ["idle", "walk", "sit", "wave", "cheer", "scared", "run", "point", "crouch", "hop", "js_stand", "prowl", "transform", "bow", "swing", "hold_breath", "gasp", "drunk_idle", "drunk_walk", "drunk_punch", "drink"]
-const FORMS := ["human", "jiangshi", "werewolf", "taoist", "fighter"]
+const FORMS := ["human", "jiangshi", "werewolf", "taoist", "fighter", "exorcist"]
 
 # ─── 頭（含輪廓）────────────────────────────────────────
 # 人類：o 輪廓 h/H 頭髮 s/S 皮膚 e 眼 b 腮紅
@@ -195,7 +195,7 @@ static func look(form: String, colors: Dictionary) -> Dictionary:
 		"arm": [shirt, skin, skin], "arm_far": [shirt_dark, skin_shade, skin_shade],
 		"leg": [Palette.PANTS, Palette.PANTS, Palette.SHOES], "leg_far": [Palette.PANTS_DARK, Palette.PANTS_DARK, Palette.SHOES],
 		"robe": false, "tail": false, "badge": false, "torn": false, "taiji": false, "sword": false,
-		"tank": false, "gourd": false, "band": false,
+		"tank": false, "gourd": false, "band": false, "cross": false, "blade": "wood",
 	}
 	match form:
 		"jiangshi":
@@ -236,6 +236,21 @@ static func look(form: String, colors: Dictionary) -> Dictionary:
 			l["trim"] = shirt
 			l["taiji"] = true
 			l["sword"] = true
+		"exorcist":
+			# 驅魔人（原創，照電影慣例的樣子）：黑長袍蓋腿、白領、胸前銀十字架、玩家色腰帶，手拿銀匕首
+			l["shirt"] = Palette.INK_SOFT
+			l["shirt_dark"] = Palette.INK
+			l["waist"] = shirt
+			l["neck_color"] = Palette.PAPER
+			l["arm"] = [Palette.INK_SOFT, Palette.INK_SOFT, skin]
+			l["arm_far"] = [Palette.INK, Palette.INK, skin_shade]
+			l["leg"] = [Palette.INK_SOFT, Palette.INK_SOFT, Palette.INK]
+			l["leg_far"] = [Palette.INK, Palette.INK, Palette.INK]
+			l["robe"] = true
+			l["trim"] = shirt
+			l["cross"] = true
+			l["sword"] = true
+			l["blade"] = "silver"
 		"fighter":
 			# 醉拳師傅（原創，不是任何真人）：白背心、光手臂、黑色功夫褲、玩家色頭帶與腰帶、喝紅的臉、腰上掛酒葫蘆
 			l["head_front"] = FIGHTER_FRONT
@@ -593,7 +608,7 @@ static func draw(ci: CanvasItem, view: String, flip: bool, p: Dictionary, l: Dic
 			_gourd(ctx, Vector2(floorf(gh.x) + 1, floorf(gh.y) - 2))
 		if l["sword"]:
 			_draw_trail(ctx, p, l, sh_near, 1.0)
-			_sword(ctx, grip)
+			_sword(ctx, grip, 1.0, l["blade"])
 	else:
 		var tw: int = l["torso_front"]
 		var half := tw / 2
@@ -614,7 +629,7 @@ static func draw(ci: CanvasItem, view: String, flip: bool, p: Dictionary, l: Dic
 				var back_grip := _arm(ctx, Vector2(arm_r + lean, sh_y), p["arm_a"], 1.0, l["arm"], l, p["fore"])
 				_arm(ctx, Vector2(arm_l + lean, sh_y), p["arm_b"], -1.0, l["arm"], l, p["fore"])
 				if l["sword"]:
-					_sword(ctx, back_grip)
+					_sword(ctx, back_grip, 1.0, l["blade"])
 		_leg_front(ctx, Vector2(leg_r, hip_y), p["leg_a"], p["lift_a"], 1.0, l["leg"], l)
 		_leg_front(ctx, Vector2(leg_l, hip_y), p["leg_b"], p["lift_b"], -1.0, l["leg"], l)
 		if skirt:
@@ -634,7 +649,7 @@ static func draw(ci: CanvasItem, view: String, flip: bool, p: Dictionary, l: Dic
 				_gourd(ctx, Vector2(floorf(gh.x) - 1, floorf(gh.y) - 2))
 			if l["sword"]:
 				_draw_trail(ctx, p, l, Vector2(arm_r + lean, sh_y), 1.0)
-				_sword(ctx, front_grip)
+				_sword(ctx, front_grip, 1.0, l["blade"])
 
 
 static func _dir(deg: float, sign: float) -> Vector2:
@@ -652,13 +667,14 @@ static func _arm(ctx: Dictionary, shoulder: Vector2, angles: Vector2, sign: floa
 
 
 ## 桃木劍：沿前臂方向伸出 11px 的木劍身、深色護手、紅色劍穗。alpha < 1 時只畫劍身殘影（揮劍軌跡）。
-static func _sword(ctx: Dictionary, grip: Array, alpha: float = 1.0) -> void:
+## blade："wood" 道士的桃木劍；"silver" 驅魔人的銀匕首（短、銀色、十字形護手、沒有劍穗）。
+static func _sword(ctx: Dictionary, grip: Array, alpha: float = 1.0, blade: String = "wood") -> void:
 	var hand: Vector2 = grip[0]
 	var deg: float = grip[1]
 	var sign: float = grip[2]
 	var dir := _dir(deg, sign)
 	var base := hand + dir * 1.5
-	var tip := base + dir * 11.0
+	var tip := base + dir * (6.0 if blade == "silver" else 11.0)
 	if alpha < 1.0:
 		var steps := 12
 		for i in range(steps + 1):
@@ -667,6 +683,14 @@ static func _sword(ctx: Dictionary, grip: Array, alpha: float = 1.0) -> void:
 		return
 	var saved: int = ctx["stamp"]
 	ctx["stamp"] = 2
+	if blade == "silver":
+		_limb(ctx, [base, base.lerp(tip, 0.5), tip], [Palette.STONE_LIGHT, Palette.STONE_LIGHT], Palette.PAPER, false)
+		ctx["stamp"] = saved
+		var cross_bar := Vector2(-dir.y, dir.x)
+		for k in [-1, 0, 1]:
+			var g: Vector2 = (base + cross_bar * k).floor()
+			_rect(ctx, Rect2(g.x, g.y, 2, 2), Palette.STONE_DARK)
+		return
 	_limb(ctx, [base, base.lerp(tip, 0.5), tip], [Palette.WOOD_LIGHT, Palette.WOOD_LIGHT], Palette.HONEY_LIGHT, false)
 	ctx["stamp"] = saved
 	# 護手（跟劍身垂直）與劍穗
@@ -732,7 +756,7 @@ static func _draw_trail(ctx: Dictionary, p: Dictionary, l: Dictionary, shoulder:
 	var alpha := 0.55
 	for angles: Vector2 in p["trail"]:
 		var g := _arm(ctx, shoulder, angles, sign, l["arm"], l, 1.0, false)
-		_sword(ctx, g, alpha)
+		_sword(ctx, g, alpha, l["blade"])
 		alpha *= 0.55
 
 
@@ -761,6 +785,12 @@ static func _torso(ctx: Dictionary, fill: Rect2, l: Dictionary, front: bool) -> 
 		var c := Vector2(fill.position.x + floorf(fill.size.x / 2.0) - 1, fill.position.y + 2)
 		_rect(ctx, Rect2(c.x, c.y, 3, 3), Palette.MUSTARD)
 		_rect(ctx, Rect2(c.x + 1, c.y + 1, 1, 1), l["trim"])
+	if l["cross"] and front:
+		# 胸前的銀十字架（掛在白領下面）
+		var c := Vector2(fill.position.x + floorf(fill.size.x / 2.0), fill.position.y + 1)
+		_rect(ctx, Rect2(c.x, c.y, 1, 5), Palette.STONE_LIGHT)
+		_rect(ctx, Rect2(c.x - 1, c.y + 1, 3, 1), Palette.STONE_LIGHT)
+		_rect(ctx, Rect2(c.x, c.y, 1, 1), Palette.PAPER)
 	if l["taiji"] and front:
 		# 胸前小太極
 		var c := Vector2(fill.position.x + floorf(fill.size.x / 2.0) - 1, fill.position.y + 1)
@@ -768,7 +798,7 @@ static func _torso(ctx: Dictionary, fill: Rect2, l: Dictionary, front: bool) -> 
 		_rect(ctx, Rect2(c.x, c.y, 2, 1), Palette.PAPER)
 		_rect(ctx, Rect2(c.x, c.y + 1, 1, 1), Palette.PAPER)
 		_rect(ctx, Rect2(c.x + 2, c.y + 2, 1, 1), Palette.PAPER)
-	elif l["robe"]:
+	elif l["robe"] and not (l["cross"] and front):
 		_rect(ctx, Rect2(fill.position.x + floorf(fill.size.x / 2.0), fill.position.y, 1, fill.size.y - 1), l["trim"] if not front else l["shirt_dark"])
 	if l["torn"]:
 		# 撐破的上衣：下擺鋸齒、胸口露毛

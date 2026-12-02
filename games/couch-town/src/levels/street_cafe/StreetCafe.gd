@@ -121,8 +121,8 @@ func set_p2_ai(on: bool) -> void:
 		if p1 != null:
 			p2.global_position = p1.global_position + Vector2(18, 0)
 	elif on and not p2.ai_controlled:
-		# AI 不會當道士、醉拳師傅：交給它之前先變回普通人（不然 AI 會一直佔著「全鎮唯一的道士」）
-		if p2.form == Player.Form.TAOIST or p2.form == Player.Form.FIGHTER:
+		# AI 不會當道士、醉拳師傅、驅魔人：交給它之前先變回普通人（不然 AI 會一直佔著「全鎮唯一的道士／驅魔人」）
+		if p2.form == Player.Form.TAOIST or p2.form == Player.Form.FIGHTER or p2.form == Player.Form.EXORCIST:
 			p2.stop_drag()
 			p2.set_form(Player.Form.HUMAN)
 		brain.take_over()

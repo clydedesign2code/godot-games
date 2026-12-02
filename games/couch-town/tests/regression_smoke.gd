@@ -129,11 +129,15 @@ func check_grave_capacity() -> void:
 	await frames(3)
 	expect(grave.free_plots() == 0 and night.unburied_coffins() == 0, "All four coffins fit without bypassing the graveyard")
 	expect(night.state == "over" and night.result == "sealed", "The all-buried night victory is reachable")
-	# Friend AI's existing return-home revival must not exhaust plots forever.
+	# A buried friend must not exhaust plots forever. Since 2026-12-01 (Rules.buried_rise) it no longer
+	# wakes at home: like everyone buried, it rises from its grave as a person and frees the plot.
 	level.brain.active = true
-	await frames(510)
+	await frames(int(level.brain.respawn_time * 60) + 30)
 	var friend := level.player(2)
-	expect(not friend.dead and grave.free_plots() == 1, "AI friend wakes at home and frees its occupied plot")
+	expect(friend.dead, "A buried AI friend does not wake at home early")
+	grave._buried_for[0] = grave.rise_time - 0.2
+	await frames(30)
+	expect(not friend.dead and grave.free_plots() == 1, "AI friend rises from its grave and frees its occupied plot")
 	level.brain.active = false
 	level.brain.release()
 	friend.set_form(Player.Form.JIANGSHI)

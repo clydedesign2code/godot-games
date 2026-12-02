@@ -4,7 +4,7 @@
 #   換 Godot：GODOT=/path/to/Godot games/couch-town/tests/run_all.sh
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SUITES="StreetCafeSmoke NpcSmoke TownSmoke NightSmoke RoomSmoke CoffinSmoke FighterSmoke SystemSmoke RegressionSmoke InputSmoke PartyEntitySmoke PartySmoke"
+SUITES="StreetCafeSmoke NpcSmoke TownSmoke NightSmoke RoomSmoke RoomBiteSmoke CoffinSmoke BurialSmoke FighterSmoke ExorcistSmoke SystemSmoke RegressionSmoke InputSmoke PartyEntitySmoke PartySmoke"
 AUDIT_DIR="${COUCH_TEST_LOG_DIR:-}"
 if [ -z "$AUDIT_DIR" ]; then
 	AUDIT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/couch-tests.XXXXXX")"

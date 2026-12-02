@@ -23,6 +23,12 @@ const TABLE := {
 	"incense":                 [true,    true,     false],
 	## 真人控制的殭屍被砍倒後，幾秒後自己在家門口變回人（一間一間由模式自己把殭屍玩家放回房間裡）。
 	"players_wake_at_home":    [true,    true,     false],
+	## 桃木劍砍到狼人：一劍打回殭屍原形（一間一間的狼人是殭屍借怨氣變的）。
+	"sword_breaks_wolf":       [false,   false,    true],
+	## 埋進墓園的殭屍過一陣子從墳裡出來，變回正常人（用戶 2026-12-01：收殭屍、埋起來，鎮上的人就慢慢回來）。
+	"buried_rise":             [true,    true,     false],
+	## 能不能在教堂拿起十字架當驅魔人（狼人只出現在自由小鎮，所以先只開這裡）。
+	"church":                  [true,    false,    false],
 }
 
 static var mode: Mode = Mode.FREE_TOWN
@@ -31,6 +37,9 @@ static var players_get_infected := false
 static var friend_secret_change := true
 static var incense := true
 static var players_wake_at_home := true
+static var sword_breaks_wolf := false
+static var buried_rise := true
+static var church := true
 
 
 ## 套用一種玩法的整組規則。
@@ -41,3 +50,6 @@ static func use(m: Mode) -> void:
 	friend_secret_change = TABLE["friend_secret_change"][m]
 	incense = TABLE["incense"][m]
 	players_wake_at_home = TABLE["players_wake_at_home"][m]
+	sword_breaks_wolf = TABLE["sword_breaks_wolf"][m]
+	buried_rise = TABLE["buried_rise"][m]
+	church = TABLE["church"][m]

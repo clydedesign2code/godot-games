@@ -144,6 +144,11 @@ func infect() -> void:
 ## 變成殭屍（被感染異變、或 AI 朋友自己偷偷變）：開始當怪物。
 func _on_form_changed(_p: Player, f: Player.Form) -> void:
 	if f != Player.Form.JIANGSHI and f != Player.Form.WEREWOLF:
+		# 還在當怪物的時候被變回人（例如狼人被驅魔人的銀匕首解除詛咒）：不再追人，回去過日子
+		if not npc.dead and activity in ["prowl", "chase", "retreat", "lost"]:
+			_calm_t = 3.0
+			_cooldown = monster_cooldown
+			_end()
 		return
 	_clear_pose()
 	npc.ai_hold_breath = false
@@ -250,14 +255,19 @@ func _physics_process(delta: float) -> void:
 		return
 	if npc.dead:
 		# 鎮民倒下就不會再起來；AI 朋友過一陣子在家裡醒來
-		if role == "friend" and npc.coffin == null:
-			# 還封在棺材裡就等；被埋掉（或不是封棺倒下）才在家醒來
+		if role == "friend" and npc.coffin == null and not (npc.buried and Rules.buried_rise):
+			# 還封在棺材裡就等；不是封棺倒下（或埋了但這個玩法埋了不會出來）才在家醒來；
+			# 埋了會出來的玩法：跟鎮民一樣，由墓園讓他變回人從墳裡出來
 			_dead_wait -= delta
 			if _dead_wait <= 0.0:
 				npc.revive(home_door)
 				_cooldown = monster_cooldown
 				_end()
 		return
+	if activity == "dead":
+		# 從墳裡變回人出來了（Graveyard 讓他復活）：重新過日子
+		_cooldown = monster_cooldown
+		_end()
 	_cooldown = maxf(0.0, _cooldown - delta)
 	_calm_t = maxf(0.0, _calm_t - delta)
 	_ignore_t = maxf(0.0, _ignore_t - delta)

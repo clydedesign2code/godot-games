@@ -2,7 +2,7 @@ extends Node2D
 
 ## 角色姿勢表：檢查四肢在 320×180 下讀不讀得出來。
 ## 直接執行會動（F6 或 `Godot --path games/couch-town res://tests/PoseSheet.tscn`）；
-## `-- --sheet=forms` 換成型態表（人類／殭屍／狼人／道士）；`--sheet=fighter` 醉拳師傅表；加 `--out=<資料夾>` 會以固定時間點拍一張圖後結束。
+## `-- --sheet=forms` 換成型態表（人類／殭屍／狼人／道士）；`--sheet=west` 驅魔人表（P1、P2 驅魔人、狼人、道士）；`--sheet=fighter` 醉拳師傅表；加 `--out=<資料夾>` 會以固定時間點拍一張圖後結束。
 ## 姿勢表：第 1 列 P1 側面、第 2 列 P2 正面、第 3 列 P2 側面走路 8 格。
 ## 型態表：每列一種型態，欄位依序是 正面、側面、背面、移動 ×2、正面移動、坐、變身。
 
@@ -30,6 +30,9 @@ func _ready() -> void:
 			_sheet = arg.trim_prefix("--sheet=")
 	if _sheet == "forms":
 		_build_forms()
+	elif _sheet == "west":
+		_build_forms([Player.Form.EXORCIST, Player.Form.EXORCIST, Player.Form.WEREWOLF, Player.Form.TAOIST],
+			["idle", "idle", "prowl", "idle"], ["walk", "swing", "run", "swing"])
 	elif _sheet == "fighter":
 		_build_fighter()
 	else:
@@ -45,12 +48,12 @@ func _build_poses() -> void:
 		_spawn(2, Player.Form.HUMAN, Vector2(20 + i * COL_W, ROW_FEET[2]), Vector2.LEFT, "walk", float(i) / 8.0)
 
 
-func _build_forms() -> void:
-	var forms := [Player.Form.HUMAN, Player.Form.JIANGSHI, Player.Form.WEREWOLF, Player.Form.TAOIST]
+func _build_forms(forms: Array = [Player.Form.HUMAN, Player.Form.JIANGSHI, Player.Form.WEREWOLF, Player.Form.TAOIST],
+		stands: Array = ["idle", "js_stand", "prowl", "idle"], moves: Array = ["walk", "hop", "run", "swing"]) -> void:
 	for row in range(4):
 		var f: Player.Form = forms[row]
-		var stand: String = ["idle", "js_stand", "prowl", "idle"][row]
-		var move: String = ["walk", "hop", "run", "swing"][row]
+		var stand: String = stands[row]
+		var move: String = moves[row]
 		var index := 1 if row % 2 == 0 else 2
 		var y: int = FORM_ROWS[row]
 		_spawn(index, f, Vector2(20, y), Vector2.DOWN, stand, 0.0)
@@ -122,11 +125,11 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 320, 180), Palette.STONE_LIGHT)
-	var rows: Array = {"forms": FORM_ROWS, "fighter": FIGHTER_ROWS}.get(_sheet, ROW_FEET)
+	var rows: Array = {"forms": FORM_ROWS, "west": FORM_ROWS, "fighter": FIGHTER_ROWS}.get(_sheet, ROW_FEET)
 	for y: int in rows:
 		draw_rect(Rect2(0, y, 320, 1), Palette.STONE_DARK)
 		draw_rect(Rect2(0, y + 1, 320, 1), Palette.STONE)
-	var labels: Array = {"forms": FORM_COLUMNS, "fighter": FIGHTER_COLUMNS}.get(_sheet, POSES)
+	var labels: Array = {"forms": FORM_COLUMNS, "west": FORM_COLUMNS, "fighter": FIGHTER_COLUMNS}.get(_sheet, POSES)
 	for i in range(labels.size()):
 		var label: String = String(labels[i]).to_upper()
 		var x := 20 + i * COL_W - PixelFont.text_width(label) / 2.0
@@ -134,9 +137,9 @@ func _draw() -> void:
 	if _sheet == "fighter":
 		PixelFont.draw_text(self, Vector2(2, FIGHTER_ROWS[2] + 4), "KNOCKED DOWN (3 PUNCHES)", Palette.STONE_DARK)
 		PixelFont.draw_text(self, Vector2(180, FIGHTER_ROWS[2] + 4), "CAFE WINE JAR", Palette.STONE_DARK)
-	elif _sheet == "forms":
+	elif _sheet == "forms" or _sheet == "west":
 		for row in range(4):
-			var row_name: String = ["HUMAN", "JIANGSHI", "WEREWOLF", "TAOIST"][row]
+			var row_name: String = (["EXORCIST", "EXORCIST", "WEREWOLF", "TAOIST"] if _sheet == "west" else ["HUMAN", "JIANGSHI", "WEREWOLF", "TAOIST"])[row]
 			PixelFont.draw_text(self, Vector2(2, FORM_ROWS[row] + 3), row_name, Palette.STONE_DARK)
 	else:
 		for i in range(POSES.size()):
@@ -150,7 +153,7 @@ func _capture() -> void:
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
 	DirAccess.make_dir_recursive_absolute(_out)
-	var file := {"forms": "form_sheet", "fighter": "fighter_sheet"}.get(_sheet, "pose_sheet") as String
+	var file := {"forms": "form_sheet", "west": "west_sheet", "fighter": "fighter_sheet"}.get(_sheet, "pose_sheet") as String
 	image.save_png(_out.path_join(file + ".png"))
 	var big := image.duplicate() as Image
 	big.resize(image.get_width() * 4, image.get_height() * 4, Image.INTERPOLATE_NEAREST)

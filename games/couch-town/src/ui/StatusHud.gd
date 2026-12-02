@@ -26,6 +26,10 @@ func _draw_panel() -> void:
 			_draw_fighter(p, y)
 			y += 14.0
 			continue
+		if not p.ai_controlled and p.form == Player.Form.EXORCIST:
+			_draw_exorcist(p, y)
+			y += 14.0
+			continue
 		if p.ai_controlled or p.form != Player.Form.TAOIST:
 			continue
 		var colors := Palette.player_colors(p.player_index)
@@ -44,6 +48,24 @@ func _draw_panel() -> void:
 				_panel.draw_rect(Rect2(x, y, 4, 9), Color(Palette.MUSTARD_DARK, 0.4))
 		PixelFont.draw_text(_panel, Vector2(text_x, y + 2), keys, Palette.PAPER, Palette.INK)
 		y += 14.0
+
+
+## 驅魔人：剩幾瓶聖水（藍色小瓶）＋按鍵。
+func _draw_exorcist(p: Player, y: float) -> void:
+	var colors := Palette.player_colors(p.player_index)
+	var keys := "Q DAGGER  E HOLY WATER" if p.player_index == 1 else "RSHIFT DAGGER  ENTER HOLY WATER"
+	var text_x := 16.0 + Player.HOLY_WATER * 6.0 + 4.0
+	var width := text_x + PixelFont.text_width(keys) + 4.0
+	_panel.draw_rect(Rect2(2, y - 1, width, 12), Color(Palette.INK, 0.7))
+	PixelFont.draw_text(_panel, Vector2(4, y + 2), "P%d" % p.player_index, colors[0], Palette.INK)
+	for i in range(Player.HOLY_WATER):
+		var x := 16 + i * 6
+		var full := i < p.holy_water
+		_panel.draw_rect(Rect2(x + 1, y, 2, 2), Palette.STONE_LIGHT if full else Color(Palette.STONE_DARK, 0.5))
+		_panel.draw_rect(Rect2(x, y + 2, 4, 7), Palette.GLASS if full else Color(Palette.SLATE_DARK, 0.4))
+		if full:
+			_panel.draw_rect(Rect2(x, y + 3, 1, 4), Palette.GLASS_HL)
+	PixelFont.draw_text(_panel, Vector2(text_x, y + 2), keys, Palette.PAPER, Palette.INK)
 
 
 func _draw_fighter(p: Player, y: float) -> void:

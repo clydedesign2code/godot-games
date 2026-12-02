@@ -59,6 +59,9 @@ func _ready() -> void:
 		p.caught.connect(_on_caught)
 		_wards[p.player_index] = TAOIST_WARDS
 	hud.draw.connect(_draw_hud)
+	var grave := level.get_node_or_null("World/Graveyard") as Graveyard
+	if grave != null:
+		grave.rose.connect(_on_rose)
 	tint.color = NIGHT_TINT
 	call_deferred("_begin")
 
@@ -120,6 +123,12 @@ func _on_form_changed(p: Player, f: Player.Form) -> void:
 		_flash("P%d IS THE TAOIST" % p.player_index, "WARD %d HITS. SWORD BREAKS SEALS. BURY COFFINS EAST." % wards_left(p))
 	elif f == Player.Form.FIGHTER and not p.ai_controlled:
 		_flash("P%d IS DRUNK: DRUNKEN FIST!" % p.player_index, "PUNCH JIANGSHI BACK. 3 HITS KNOCK IT DOWN. ONLY THE SWORD KILLS.")
+
+
+## 埋進墓園的殭屍變回人出來了（Rules.buried_rise）：鎮上多一個乾淨的人。
+func _on_rose(_p: Player, _plot: int) -> void:
+	if state != "over":
+		_flash("A BURIED NEIGHBOR RISES CLEAN", "BURYING JIANGSHI BRINGS THE TOWN BACK.")
 
 
 func _flash(head: String, line: String) -> void:

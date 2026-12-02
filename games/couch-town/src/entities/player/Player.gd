@@ -16,9 +16,11 @@ signal hit(player: Player, by: Player)
 signal died(player: Player)
 signal infected(player: Player)
 signal revived(player: Player)
+## 道士被咬後沒有及時對自己貼符：咬痕發作了（一間一間由模式決定後果：扣命或換邊）。
+signal bite_took_hold(player: Player, by: Player)
 
 enum State { WALK, SIT }
-enum Form { HUMAN, JIANGSHI, WEREWOLF, TAOIST, FIGHTER }
+enum Form { HUMAN, JIANGSHI, WEREWOLF, TAOIST, FIGHTER, EXORCIST }
 
 ## 1、2 是玩家；3 以後是鎮民（一定由 AI 控制）。
 @export_range(1, 9) var player_index := 1
@@ -38,7 +40,7 @@ enum Form { HUMAN, JIANGSHI, WEREWOLF, TAOIST, FIGHTER }
 @export var knockback_speed := 150.0
 
 const HOP_AIR := 0.65   # 跳躍週期裡在空中的比例
-const FORM_NAMES := ["human", "jiangshi", "werewolf", "taoist", "fighter"]
+const FORM_NAMES := ["human", "jiangshi", "werewolf", "taoist", "fighter", "exorcist"]
 ## 醉拳師傅（用戶）：在咖啡廳喝了酒就打醉拳——能把殭屍打退、打倒，但殺不死；要被咬三下才會感染。
 const DRUNK_TIME := 45.0
 const PUNCH_TIME := 0.36
@@ -51,6 +53,13 @@ const RITUAL_TIME := 0.6
 const JIANGSHI_HP := 10
 ## 道士最多帶幾張符咒（用戶：一開始帶五張，用完去宮廟的符咒桌補）；貼在殭屍額頭可以把它定住。
 const TALISMANS := 5
+## 驅魔人（用戶 2026-12-01／02：教堂裡的驅魔人對付西方的怪物，照電影慣例）：教堂拿起十字架變身；
+## 銀匕首傷狼人（WEREWOLF_HP 下就變回人）；聖水潑到狼人會燙、定住幾秒，回教堂的聖水盆補。
+## 對口才能收服：道士收不了狼人、驅魔人收不了殭屍，打到對方的怪物只會把它彈開（hold_off）。
+const WEREWOLF_HP := 5
+const HOLY_WATER := 3
+@export var holy_freeze_time := 5.0
+const HOLD_OFF_SPEED := 120.0
 @export var freeze_time := 15.0
 ## 劍擊撕破定身符後的短暫免疫，避免立即連續定住。
 const RESEAL_IMMUNITY := 2.0
@@ -59,6 +68,8 @@ const RESEAL_IMMUNITY := 2.0
 @export var breath_range := Vector2(4.0, 9.0)
 ## 被殭屍碰到後，多久會異變（秒，隨機）。
 @export var infect_time := Vector2(8.0, 20.0)
+## 道士被咬（一間一間）：多久後發作；這段時間內按互動鍵對自己貼一張符就沒事。
+const BITE_TURN := 6.0
 
 ## 變身鍵要按住這麼久才會變（避免不小心點到）；哪種玩法能用變身鍵見 Rules.change_key。
 const CHANGE_HOLD := 0.5
@@ -107,6 +118,9 @@ var bites := 0
 var _hint_thing: Node2D = null
 var hp := JIANGSHI_HP
 var talismans := 0
+var holy_water := 0
+## 聖水潑到的水花剩幾秒（畫面效果）。
+var _splash_t := 0.0
 var dead := false
 var _frozen_left := 0.0
 var _seal_immunity := 0.0
@@ -128,6 +142,9 @@ var _mutating := false
 var _infected_left := -1.0
 var _infect_total := 1.0
 var _bite_cooldown := 0.0
+## 道士身上的咬痕：剩幾秒發作（-1＝沒被咬）、是誰咬的。
+var _bite_left := -1.0
+var _bite_by: Player = null
 var _prompt: Node2D
 ## 正在抬的棺材（抬的時候走得比較慢，人越多越快）。
 var dragging: Coffin = null
@@ -166,9 +183,11 @@ func _physics_process(delta: float) -> void:
 	if _camera == null:
 		_camera = get_tree().get_first_node_in_group("shared_camera") as SharedCamera
 	_spark_t = maxf(0.0, _spark_t - delta)
+	_splash_t = maxf(0.0, _splash_t - delta)
 	_bite_cooldown = maxf(0.0, _bite_cooldown - delta)
 	_seal_immunity = maxf(0.0, _seal_immunity - delta)
 	_tick_infection(delta)
+	_tick_bite(delta)
 	if form == Form.FIGHTER and _transform_left <= 0.0 and not dead:
 		_drunk_left = maxf(0.0, _drunk_left - delta)
 	if dead:
@@ -272,7 +291,7 @@ func _walk(delta: float) -> void:
 	if ai_controlled:
 		_set_hint(null)
 		return
-	if form == Form.JIANGSHI:
+	if form == Form.JIANGSHI or form == Form.WEREWOLF:
 		_bite_nearby()
 	if dragging != null:
 		# 抬棺中：互動＝埋下去（在空墓穴旁）或放手；變身鍵不作用
@@ -286,9 +305,9 @@ func _walk(delta: float) -> void:
 		sit_on(_hint_seat)
 	elif Input.is_action_just_pressed(_actions["interact"]) and hint_thing() != null:
 		_hint_thing.call("interact", self)
-	elif form == Form.TAOIST or form == Form.FIGHTER:
+	elif form == Form.TAOIST or form == Form.FIGHTER or form == Form.EXORCIST:
 		if Input.is_action_just_pressed(_actions["transform"]):
-			if form == Form.TAOIST:
+			if form == Form.TAOIST or form == Form.EXORCIST:
 				swing()
 			else:
 				punch()
@@ -308,9 +327,9 @@ func _tick_change_hold(delta: float) -> void:
 		start_transform()
 
 
-## 人（不是怪物）：普通人、道士、醉拳師傅。
+## 人（不是怪物）：普通人、道士、醉拳師傅、驅魔人。
 func is_person() -> bool:
-	return form == Form.HUMAN or form == Form.TAOIST or form == Form.FIGHTER
+	return form == Form.HUMAN or form == Form.TAOIST or form == Form.FIGHTER or form == Form.EXORCIST
 
 
 # ─── 醉拳 ───
@@ -413,9 +432,9 @@ func is_gasping() -> bool:
 	return _gasp_t > 0.6
 
 
-## 道士揮桃木劍：砍到面前的殭屍扣一刀。
+## 道士揮桃木劍、驅魔人刺銀匕首：打到面前最近的怪物（對口的扣血，不對口的只彈開）。
 func swing() -> void:
-	if form != Form.TAOIST or _swing_left > 0.0 or state == State.SIT:
+	if (form != Form.TAOIST and form != Form.EXORCIST) or _swing_left > 0.0 or state == State.SIT:
 		return
 	_swing_left = SWING_TIME
 	_swing_hit = false
@@ -430,7 +449,9 @@ func _sword_strike() -> void:
 	var best_d := sword_reach
 	for node in get_tree().get_nodes_in_group("players"):
 		var p := node as Player
-		if p == null or p == self or p.dead or p.away or p.form != Form.JIANGSHI:
+		if p == null or p == self or p.dead or p.away:
+			continue
+		if p.form != Form.JIANGSHI and p.form != Form.WEREWOLF:
 			continue
 		var d := reach_point.distance_to(p.global_position)
 		if d < best_d:
@@ -442,6 +463,27 @@ func _sword_strike() -> void:
 
 ## 被桃木劍砍到：扣一點血、往後退一下、冒火花；血扣光就死。只有殭屍會受傷。
 func hit_by_sword(by: Player) -> void:
+	if dead:
+		return
+	if by.form == Form.EXORCIST:
+		# 銀匕首：狼人扣血；殭屍只彈開
+		if form == Form.WEREWOLF:
+			_silver_hit(by)
+		elif form == Form.JIANGSHI:
+			hold_off(by)
+		return
+	if form == Form.WEREWOLF and not Rules.sword_breaks_wolf:
+		hold_off(by)   # 桃木劍收不了狼人，只能擋一下
+		return
+	if form == Form.WEREWOLF and Rules.sword_breaks_wolf and not dead:
+		# 一間一間：狼人是殭屍借怨氣變的，一劍就打回殭屍原形
+		set_form(Form.JIANGSHI)
+		_spark_t = 0.3
+		var away_dir := (global_position - by.global_position)
+		velocity = (away_dir.normalized() if away_dir.length() > 0.1 else Vector2.DOWN) * 90.0
+		_push_left = 0.2
+		hit.emit(self, by)
+		return
 	if form != Form.JIANGSHI or dead:
 		return
 	hp -= 1
@@ -456,6 +498,64 @@ func hit_by_sword(by: Player) -> void:
 	hit.emit(self, by)
 	if hp <= 0:
 		die()
+
+
+## 不對口的英雄打到（道士打狼人、驅魔人打殭屍）：只能擋——彈開、愣一下，不扣血、不定住。
+func hold_off(by: Player) -> void:
+	if dead or away:
+		return
+	var push := global_position - by.global_position
+	push = push.normalized() if push.length() > 0.1 else Vector2.DOWN
+	velocity = push * HOLD_OFF_SPEED
+	_push_left = 0.3
+	_hop_t = 0.0
+	_spark_t = 0.15
+
+
+## 銀匕首刺中狼人：扣一點血；血扣光就變回人（狼人是被詛咒的鎮民）。被聖水定住時不會被刺得掙脫。
+func _silver_hit(by: Player) -> void:
+	if is_transforming():
+		return
+	hp -= 1
+	_spark_t = 0.15
+	if _frozen_left <= 0.0:
+		var push := global_position - by.global_position
+		velocity = (push.normalized() if push.length() > 0.1 else Vector2.DOWN) * 70.0
+		_push_left = 0.15
+	hit.emit(self, by)
+	if hp <= 0:
+		lift_curse()
+
+
+## 狼人的詛咒解除：冒一團白煙變回人。
+func lift_curse() -> void:
+	if form != Form.WEREWOLF or dead:
+		return
+	_frozen_left = 0.0
+	_push_left = 0.0
+	_pending_form = Form.HUMAN
+	_transform_left = transform_time
+	_mutating = false
+	velocity = Vector2.ZERO
+
+
+## 驅魔人潑聖水：狼人被燙到、定住 holy_freeze_time 秒；殭屍只會被逼退（不對口）。用掉一瓶。
+func splash_holy_water(by: Player) -> bool:
+	if not can_interact(by) or by.form != Form.EXORCIST:
+		return false
+	by.holy_water -= 1
+	_splash_t = 0.6
+	if form == Form.WEREWOLF:
+		_frozen_left = holy_freeze_time
+		velocity = Vector2.ZERO
+		_hop_t = 0.0
+	else:
+		hold_off(by)
+	return true
+
+
+func max_hp() -> int:
+	return WEREWOLF_HP if form == Form.WEREWOLF else JIANGSHI_HP
 
 
 ## 把「正在做的事」全部歸零：揮劍、出拳、上香、變身、被嚇到／打退／打倒／定住、憋氣、按住變身鍵。
@@ -476,6 +576,7 @@ func _reset_actions() -> void:
 	_change_hold = 0.0
 	_hop_t = 0.0
 	holding_breath = false
+	_clear_bite()
 
 
 func die() -> void:
@@ -533,15 +634,32 @@ func interact_point() -> Vector2:
 
 
 func can_interact(by: Player) -> bool:
+	if by == self:
+		return is_bitten() and talismans > 0   # 被咬的道士：對自己貼符
+	if by.form == Form.EXORCIST:
+		# 驅魔人潑聖水：狼人、殭屍都潑得到（殭屍只會被逼退）
+		return by.holy_water > 0 and (form == Form.WEREWOLF or form == Form.JIANGSHI) \
+			and not dead and not away and _frozen_left <= 0.0 and not is_transforming()
 	return by != self and by.form == Form.TAOIST and by.talismans > 0 \
 		and form == Form.JIANGSHI and not dead and not away and _frozen_left <= 0.0 and _seal_immunity <= 0.0
 
 
 func interact(by: Player) -> void:
-	stick_talisman(by)
+	if by == self:
+		cure_bite()
+	elif by.form == Form.EXORCIST:
+		splash_holy_water(by)
+	else:
+		stick_talisman(by)
 
 
 func interact_prompt(by: Player) -> Array:
+	if by == self:
+		return ["TALISMAN ON YOURSELF (%d LEFT)" % talismans, true]
+	if by.form == Form.EXORCIST:
+		if form == Form.JIANGSHI:
+			return ["HOLY WATER: PUSH IT BACK (%d LEFT)" % by.holy_water, false]
+		return ["HOLY WATER (%d LEFT)" % by.holy_water, false]
 	return ["SEAL IT (%d LEFT)" % by.talismans, false]
 
 
@@ -661,7 +779,8 @@ func is_hop_airborne() -> bool:
 
 ## 開始變身：人類 → 殭屍 → 狼人 → 人類。坐著或正在變身時不能變。
 func start_transform() -> void:
-	if state == State.SIT or _transform_left > 0.0 or _ritual_left > 0.0 or form == Form.TAOIST or form == Form.FIGHTER:
+	if state == State.SIT or _transform_left > 0.0 or _ritual_left > 0.0 \
+			or form == Form.TAOIST or form == Form.FIGHTER or form == Form.EXORCIST:
 		return
 	_pending_form = [Form.JIANGSHI, Form.WEREWOLF, Form.HUMAN][int(form)]
 	_transform_left = transform_time
@@ -791,7 +910,56 @@ func _tick_infection(delta: float) -> void:
 		start_mutation()
 
 
-## 真人控制的殭屍：碰到普通人就把對方彈開、嚇住、感染（憋氣的人碰不到）。
+# ─── 道士的咬痕（一間一間） ───
+
+## 道士被殭屍咬到：不會馬上倒下，BITE_TURN 秒後才發作；臉色慢慢發青。已經被咬就不重算。
+func bite(by: Player) -> void:
+	if form != Form.TAOIST or dead or is_bitten():
+		return
+	_bite_left = BITE_TURN
+	_bite_by = by
+
+
+func is_bitten() -> bool:
+	return _bite_left >= 0.0
+
+
+func bite_left() -> float:
+	return maxf(0.0, _bite_left)
+
+
+## 對自己貼一張符：咬痕消掉（用掉一張符）。
+func cure_bite() -> bool:
+	if not is_bitten() or talismans <= 0:
+		return false
+	talismans -= 1
+	_clear_bite()
+	_spark_t = 0.3
+	return true
+
+
+func _clear_bite() -> void:
+	if _bite_left >= 0.0:
+		sick = 0.0
+	_bite_left = -1.0
+	_bite_by = null
+
+
+func _tick_bite(delta: float) -> void:
+	if not is_bitten():
+		return
+	if form != Form.TAOIST or dead:
+		_clear_bite()
+		return
+	_bite_left = maxf(0.0, _bite_left - delta)
+	sick = 1.0 - _bite_left / BITE_TURN
+	if _bite_left <= 0.0 and _stun_left <= 0.0:
+		var by := _bite_by
+		_clear_bite()
+		bite_took_hold.emit(self, by)
+
+
+## 真人控制的殭屍（狼人也一樣，但不感染）：碰到普通人就把對方彈開、嚇住、感染（憋氣的人碰不到）。
 func _bite_nearby() -> void:
 	if _bite_cooldown > 0.0:
 		return
@@ -803,7 +971,8 @@ func _bite_nearby() -> void:
 			continue
 		if global_position.distance_to(p.global_position) < 10.0:
 			p.stun(global_position, self)
-			p.infect()
+			if form == Form.JIANGSHI:
+				p.infect()   # 狼人只把人撲開、嚇住，不會感染
 			_bite_cooldown = 1.5
 			return
 
@@ -834,8 +1003,12 @@ func _on_form_set() -> void:
 		holding_breath = false
 	if form == Form.JIANGSHI:
 		hp = JIANGSHI_HP
+	elif form == Form.WEREWOLF:
+		hp = WEREWOLF_HP
 	elif form == Form.TAOIST:
 		talismans = TALISMANS
+	elif form == Form.EXORCIST:
+		holy_water = HOLY_WATER
 	elif form == Form.FIGHTER:
 		_drunk_left = DRUNK_TIME
 		bites = 0
@@ -918,7 +1091,8 @@ func visual_rect() -> Rect2:
 ## 決定「現在按互動鍵會做什麼」——提示和按鍵都只看這裡的結果，所以提示寫什麼、按下去就做什麼。
 ## 優先順序：道士貼符（殭屍就在旁邊，最急）＞椅子＞其他東西（香爐、符咒桌、酒甕、棺材）。
 func _update_hint() -> void:
-	var thing: Node2D = _seal_target()
+	# 被咬了：對自己貼符最優先（旁邊剛咬你的殭屍不會搶走這一鍵）
+	var thing: Node2D = self if can_interact(self) else _seal_target()
 	var seat_hint: Seat = null
 	if thing == null:
 		seat_hint = nearest_free_seat()
@@ -928,9 +1102,9 @@ func _update_hint() -> void:
 	_hint_thing = thing
 
 
-## 道士：旁邊還沒被定住的殭屍（按互動＝貼符）。
+## 道士：旁邊還沒被定住的殭屍（按互動＝貼符）；驅魔人：旁邊的狼人或殭屍（按互動＝潑聖水）。
 func _seal_target() -> Player:
-	if form != Form.TAOIST or talismans <= 0:
+	if not ((form == Form.TAOIST and talismans > 0) or (form == Form.EXORCIST and holy_water > 0)):
 		return null
 	var best: Player = null
 	var best_d := interact_reach
@@ -1025,7 +1199,7 @@ func current_pose() -> Array:
 	if _stun_left > 0.0:
 		return ["scared", now]
 	if _frozen_left > 0.0:
-		return ["js_stand", 0.0]
+		return ["js_stand", 0.0] if form == Form.JIANGSHI else ["scared", 0.15]
 	if holding_breath:
 		return ["hold_breath", now]
 	if is_gasping():
@@ -1083,7 +1257,7 @@ func _draw() -> void:
 		PixelArt.ellipse(self, Rect2(-5, -2, 11, 4), Palette.SHADOW)
 	elif state != State.SIT:
 		PixelArt.ellipse(self, Rect2(-3, -2, 8, 3), Palette.SHADOW)   # 跳起來時影子變小
-	if sick > 0.0 and (form == Form.HUMAN or form == Form.FIGHTER):
+	if sick > 0.0 and (form == Form.HUMAN or form == Form.FIGHTER or is_bitten()):
 		# 異變中：臉色發青，後段開始發抖
 		var legend: Dictionary = look["legend"]
 		var skin := Palette.skin_colors(player_index)
@@ -1099,18 +1273,22 @@ func _draw() -> void:
 	if _frozen_left > 0.0 and _frozen_left < 3.0 and (Time.get_ticks_msec() / 60) % 2 == 0:
 		pose["lean"] = int(pose["lean"]) + 1   # 符快失效：開始掙扎
 	PlayerPuppet.draw(self, view, facing == Vector2.LEFT, pose, look)
-	if _frozen_left > 0.0:
+	if _frozen_left > 0.0 and form == Form.JIANGSHI:
 		_draw_freeze_talisman(int(pose["drop"]))
-	if sick > 0.5 and (form == Form.HUMAN or form == Form.FIGHTER) and not dead:
+	elif _frozen_left > 0.0:
+		_draw_holy_steam()
+	if _splash_t > 0.0:
+		_draw_splash(1.0 - _splash_t / 0.6)
+	if sick > 0.5 and (form == Form.HUMAN or form == Form.FIGHTER or is_bitten()) and not dead:
 		# 屍氣：頭上飄一縷暗綠色的煙
 		var ph := (Time.get_ticks_msec() / 200) % 4
 		for k in range(3):
 			var wy := -29 - k * 2 - ph % 2
 			draw_rect(Rect2(-1 + ((k + ph) % 3) - 1, wy, 2, 1), Color(Palette.JADE_DARK, (0.9 - k * 0.25) * sick))
-	if form == Form.JIANGSHI and hp < JIANGSHI_HP and not dead:
-		var bar := Rect2(-6, -33, 12, 3)
+	if (form == Form.JIANGSHI or form == Form.WEREWOLF) and hp < max_hp() and not dead:
+		var bar := Rect2(-6, -33 if form == Form.JIANGSHI else -36, 12, 3)
 		draw_rect(bar, Palette.INK)
-		draw_rect(Rect2(bar.position + Vector2(1, 1), Vector2(10.0 * hp / JIANGSHI_HP, 1)), Palette.LANTERN)
+		draw_rect(Rect2(bar.position + Vector2(1, 1), Vector2(10.0 * hp / max_hp(), 1)), Palette.LANTERN if form == Form.JIANGSHI else Palette.STONE_LIGHT)
 	if _spark_t > 0.0:
 		var c := Vector2(facing.x * -3.0, -14)
 		draw_rect(Rect2(c.x - 3, c.y, 7, 1), Palette.PAPER)
@@ -1192,6 +1370,14 @@ func prompts() -> Array:
 		out.append(["transform", "SWORD (%d MORE)" % sword_js.hp if sword_js.hp < JIANGSHI_HP else "SWORD", false])
 		if sword_js._seal_immunity > 0.0:
 			out.append(["", "SEAL RESIST %dS" % int(ceil(sword_js._seal_immunity)), false])
+	elif form == Form.TAOIST and not Rules.sword_breaks_wolf and _nearest_form(Form.WEREWOLF, 28.0, true) != null:
+		out.append(["transform", "SWORD: ONLY PUSHES IT BACK", false])
+	if form == Form.EXORCIST:
+		var wolf := _nearest_form(Form.WEREWOLF, 28.0, true)
+		if wolf != null:
+			out.append(["transform", "SILVER DAGGER (%d MORE)" % wolf.hp if wolf.hp < WEREWOLF_HP else "SILVER DAGGER", false])
+		elif sword_js != null:
+			out.append(["transform", "DAGGER: ONLY PUSHES IT BACK", false])
 	var thing := hint_thing()
 	if thing != null:
 		var pr: Array = thing.call("interact_prompt", self)
@@ -1209,6 +1395,8 @@ func prompts() -> Array:
 			var note: String = n.call("idle_note", self)
 			if note != "":
 				out.append(["", note, false])
+	if is_bitten() and talismans <= 0:
+		out.push_front(["", "BITTEN! NO TALISMANS: %dS" % int(ceil(bite_left())), true])
 	if form == Form.FIGHTER and fist_js != null:
 		out.push_front(["transform", "DRUNKEN FIST (%d TO KNOCK DOWN)" % (KNOCKDOWN_HITS - fist_js._knock_count), false])
 	if threat != null and is_person() and not holding_breath and _gasp_t <= 0.0 and breath > 0.5:
@@ -1218,11 +1406,15 @@ func prompts() -> Array:
 
 ## 最近的殭屍。預設只算會動的（會來抓你的）；被符定住、被打倒在地的要另外說要不要算。
 func _nearest_jiangshi(within: float, with_frozen: bool = false, with_knocked: bool = false) -> Player:
+	return _nearest_form(Form.JIANGSHI, within, with_frozen, with_knocked)
+
+
+func _nearest_form(f: Form, within: float, with_frozen: bool = false, with_knocked: bool = false) -> Player:
 	var best: Player = null
 	var best_d := within
 	for node in get_tree().get_nodes_in_group("players"):
 		var p := node as Player
-		if p == null or p == self or p.dead or p.away or p.form != Form.JIANGSHI:
+		if p == null or p == self or p.dead or p.away or p.form != f:
 			continue
 		if (p.is_frozen() and not with_frozen) or (p.is_knocked() and not with_knocked):
 			continue
@@ -1254,6 +1446,24 @@ func _draw_prompts() -> void:
 
 
 ## 定身符：額頭上多貼一張大黃符（紅字），邊緣閃金光。
+## 被聖水燙到、定住的狼人：身上冒白煙。
+func _draw_holy_steam() -> void:
+	var ph := Time.get_ticks_msec() / 120
+	for k in range(4):
+		var t := float((ph + k * 3) % 10) / 10.0
+		var x := -6 + k * 4 + (k + ph) % 2
+		draw_rect(Rect2(x, -18 - t * 16.0, 2, 1), Color(Palette.PAPER, 0.85 * (1.0 - t)))
+
+
+## 聖水潑到：一圈往外濺的藍白水花。
+func _draw_splash(t: float) -> void:
+	for k in range(8):
+		var ang := k * TAU / 8.0
+		var r := 4.0 + t * 9.0
+		var q := (Vector2(cos(ang) * r, sin(ang) * r * 0.6 - 14.0 - t * 3.0)).floor()
+		draw_rect(Rect2(q, Vector2(2, 2) if k % 2 == 0 else Vector2(1, 1)), Color(Palette.GLASS_HL if k % 2 == 0 else Palette.GLASS, 1.0 - t))
+
+
 func _draw_freeze_talisman(drop: int) -> void:
 	var y := -25 + drop
 	var glow := (Time.get_ticks_msec() / 150) % 2 == 0

@@ -3,6 +3,7 @@ class_name Landmark
 extends Block
 
 ## 地標建築：中型石造教堂（西）、傳統宮廟（東）、宮廟前的香爐。目前只有外觀，不能進去。
+## 互動：香爐上香變道士；教堂門口拿起十字架變驅魔人、回來補聖水、再放回去變回人（Rules.church，2026-12-02）。
 ## 原點在建築底邊中央（跟人行道同一條 y-sort 線）；碰撞、投影沿用 Block。
 ## 光線同全鎮：太陽在左前上方 → 左緣亮、右緣暗、投影往右。
 ## 小鎮的提示：有殭屍在外面時，香爐的煙變成又濃又暗的灰綠色；有狼人在外面時，教堂的鐘會擺動、響。
@@ -20,19 +21,29 @@ var _smoke_phase := 0
 var _hint := false
 ## 香爐：站在這個距離內按互動就能上香（哪種玩法能上香見 Rules.incense）。
 var interact_reach := 14.0
+## 教堂的聖水盆：補一次聖水後要等多久才又滿（秒）。Agent 定的預設，待試玩調整。
+const BASIN_REFILL := 20.0
+var _basin_wait := 0.0
 
 
 func _ready() -> void:
 	super._ready()
 	set_process(_animated() and not Engine.is_editor_hint())
-	if kind == Kind.CENSER and not Engine.is_editor_hint():
+	if (kind == Kind.CENSER or kind == Kind.CHURCH) and not Engine.is_editor_hint():
 		add_to_group("interactables")
+	if kind == Kind.CHURCH:
+		interact_reach = 16.0
+	set_physics_process(kind == Kind.CHURCH and not Engine.is_editor_hint())
+
+
+func _physics_process(delta: float) -> void:
+	_basin_wait = maxf(0.0, _basin_wait - delta)
 
 
 # ─── 香爐互動：上香變道士（全鎮只能一位）、再上一次變回人 ───
 
 func interact_point() -> Vector2:
-	return global_position + Vector2(0, 9)
+	return global_position + Vector2(0, 9 if kind == Kind.CENSER else 8)
 
 
 ## 鎮上目前的道士（含正在上香變身中的人）；沒有就回傳 null。
@@ -44,7 +55,22 @@ func current_taoist() -> Player:
 	return null
 
 
+## 鎮上目前的驅魔人（含正在變身中的人）。
+func current_exorcist() -> Player:
+	for node in get_tree().get_nodes_in_group("players"):
+		var p := node as Player
+		if p != null and p.wants_form() == Player.Form.EXORCIST:
+			return p
+	return null
+
+
+func basin_wait() -> float:
+	return _basin_wait
+
+
 func can_interact(p: Player) -> bool:
+	if kind == Kind.CHURCH:
+		return _church_can(p)
 	if kind != Kind.CENSER or not Rules.incense or p.is_transforming() or p.is_sitting():
 		return false
 	if p.form == Player.Form.TAOIST:
@@ -55,22 +81,72 @@ func can_interact(p: Player) -> bool:
 func interact(p: Player) -> void:
 	if not can_interact(p):
 		return
+	if kind == Kind.CHURCH:
+		_church_use(p)
+		return
 	p.start_ritual(Player.Form.HUMAN if p.form == Player.Form.TAOIST else Player.Form.TAOIST)
 
 
 func interact_prompt(p: Player) -> Array:
+	if kind == Kind.CHURCH:
+		if p.form != Player.Form.EXORCIST:
+			return ["TAKE THE CROSS: EXORCIST", false]
+		return ["REFILL HOLY WATER", false] if p.holy_water < Player.HOLY_WATER else ["PUT THE CROSS BACK", false]
 	return ["BE HUMAN AGAIN" if p.form == Player.Form.TAOIST else "LIGHT INCENSE: TAOIST", false]
 
 
 ## 站在香爐前卻不能上香：說明為什麼（之前什麼都不顯示，看起來像壞掉）。
 func idle_note(p: Player) -> String:
+	if kind == Kind.CHURCH:
+		return _church_note(p)
 	if kind != Kind.CENSER or not Rules.incense or p.is_sitting():
 		return ""
 	if p.form == Player.Form.FIGHTER:
 		return "TOO DRUNK TO LIGHT INCENSE"
+	if p.form == Player.Form.EXORCIST:
+		return "PUT THE CROSS BACK FIRST"
 	var taoist := current_taoist()
 	if p.form == Player.Form.HUMAN and taoist != null and taoist != p:
 		return "P%d IS THE TAOIST. ONLY ONE AT A TIME" % taoist.player_index
+	return ""
+
+
+# ─── 教堂：拿起十字架變驅魔人（全鎮一次一位）、補聖水、放回去變回人 ───
+
+func _church_can(p: Player) -> bool:
+	if not Rules.church or p.is_transforming() or p.is_sitting():
+		return false
+	if p.form == Player.Form.EXORCIST:
+		# 聖水沒滿：盆裡有水才補得到；滿了：可以把十字架放回去
+		return p.holy_water >= Player.HOLY_WATER or _basin_wait <= 0.0
+	return p.form == Player.Form.HUMAN and current_exorcist() == null
+
+
+func _church_use(p: Player) -> void:
+	if p.form != Player.Form.EXORCIST:
+		p.start_ritual(Player.Form.EXORCIST)
+	elif p.holy_water < Player.HOLY_WATER:
+		p.holy_water = Player.HOLY_WATER
+		_basin_wait = BASIN_REFILL
+	else:
+		p.start_ritual(Player.Form.HUMAN)
+
+
+func _church_note(p: Player) -> String:
+	if not Rules.church or p.is_sitting():
+		return ""
+	match p.form:
+		Player.Form.FIGHTER:
+			return "TOO DRUNK TO TAKE THE CROSS"
+		Player.Form.TAOIST:
+			return "BE HUMAN AGAIN AT THE TEMPLE FIRST"
+		Player.Form.EXORCIST:
+			if p.holy_water < Player.HOLY_WATER and _basin_wait > 0.0:
+				return "HOLY WATER BASIN REFILLS IN %dS" % int(ceil(_basin_wait))
+		Player.Form.HUMAN:
+			var ex := current_exorcist()
+			if ex != null and ex != p:
+				return "P%d IS THE EXORCIST. ONLY ONE AT A TIME" % ex.player_index
 	return ""
 
 

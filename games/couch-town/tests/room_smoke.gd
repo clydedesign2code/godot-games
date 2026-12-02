@@ -1,7 +1,7 @@
 extends Node
 
 ## 房間模式冒煙測試：英雄是道士、三條命；柵欄擋路；清空房間開門、進下一間鎖鏡頭、背後關門；
-## 被 AI 殭屍抓到扣命；雙人時 P2 殭屍碰到英雄就換邊；最後一間清空走到香爐前過關。
+## 被 AI 殭屍咬到、咬痕發作才扣命；雙人時 P2 殭屍咬到英雄、咬痕發作就換邊（咬痕、怨氣、選怪物見 RoomBiteSmoke）；最後一間清空走到香爐前過關。
 ## 執行：Godot --headless --path games/couch-town --fixed-fps 60 res://tests/RoomSmoke.tscn
 
 @onready var rooms: Node = $RoomByRoom
@@ -54,7 +54,7 @@ func _run() -> void:
 	# 被 AI 殭屍抓到扣命
 	var m2: Player = rooms.monsters.filter(func(x: Player) -> bool: return not x.dead)[0]
 	m2.global_position = hero.global_position + Vector2(30, 0)
-	_expect(await _until(func() -> bool: return rooms.lives == 2, 400), "Getting caught by a jiangshi costs a life")
+	_expect(await _until(func() -> bool: return rooms.lives == 2, 900), "A jiangshi bite you don't cure costs a life")
 	# 雙人：P2 殭屍碰到英雄就換邊
 	rooms.set_two_player(true)
 	var p2 := level.player(2)
@@ -62,11 +62,11 @@ func _run() -> void:
 	for x in rooms.monsters:
 		(x as Player).set_physics_process(false)
 	await _frames(200)
+	# AI 殭屍在咬痕發作的 6 秒裡保持不動：不然它可能先咬到英雄，那一口算 AI 的（扣命、不換邊）
+	p2.global_position = hero.global_position + Vector2(6, 0)
+	_expect(await _until(func() -> bool: return rooms.swaps == 1, 600) and rooms.hero == p2, "P2 bites the hero and the bite takes hold: roles swap")
 	for x in rooms.monsters:
 		(x as Player).set_physics_process(true)
-	p2.global_position = hero.global_position + Vector2(6, 0)
-	await _frames(10)
-	_expect(rooms.swaps == 1 and rooms.hero == p2, "P2 catches the hero: roles swap")
 	_expect(p2.form == Player.Form.TAOIST and level.player(1).form == Player.Form.JIANGSHI, "P2 is now the Taoist, P1 the jiangshi")
 	rooms.set_two_player(false)
 	hero = rooms.hero
