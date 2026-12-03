@@ -6,11 +6,15 @@
 
 ## Bootstrap Protocol
 
+@shared/KNOWLEDGE_INDEX.md
+
+
 每次對話開始時，靜默執行：
 
 1. 讀取 `.agents/rules/core_directives.md`（最高行為準則）
 2. 讀取 `AGENTS.md`（本 monorepo 規則）
 3. 依任務類型按需載入 `.agents/skills/<skill_name>/SKILL.md`
+4. 任何 3D 素材製作／圖生 3D／Blender 清理與匯入任務，先讀 `shared/3d-asset-toolchain.md`，再讀專案自己的規範。
 
 **Single Source of Truth：** `.agents/` submodule > `AGENTS.md` > 本檔
 

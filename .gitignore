@@ -41,3 +41,6 @@ games/*/export_presets.cfg
 
 # Pixel Adventure (Popochiu) is kept in its own private GitHub repository.
 /games/pixel-adventure/
+
+# Multi-AI lab experiments: local only, never part of a real game.
+/labs/

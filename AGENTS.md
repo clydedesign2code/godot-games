@@ -1,6 +1,8 @@
 # AGENTS.md — godot-games
 
 ## Bootstrap Protocol
+**開工與沉澱（2026-12-02，Clyde 指定）**：每次任務先讀 [共用知識入口](shared/KNOWLEDGE_INDEX.md) 與目標專案自己的 `docs/KNOWLEDGE_INDEX.md`，按需讀相關文件；每次新增／修改可重用文件，同回合更新索引。Notion 不是唯一來源。
+
 每次對話開始時，靜默執行以下步驟：
 
 1. 讀取 `.agents/rules/core_directives.md`（最高行為準則）
@@ -112,6 +114,8 @@ godot-games/
 
 ## 推薦技能組合
 
+- **3D 素材產出前必讀（Codex / Claude Code 共用）：** [共用 3D 素材工具與產出流程](shared/3d-asset-toolchain.md)。先查既有本機工具與實測、成本及授權；依各遊戲規則選路線，從隔離候選開始。
+
 - `stylized-diorama-art`（場景／角色美術指導：光色、形體、迭代自審；Claude Code 與 Codex 共用）
 - `character-prop-sop`（人物／物品製作 SOP：參考、規格檔、遊戲姿勢自動量測、使用者閘門）
 - `visual-polish-sop`（全專案共用的視覺優化流程：拆物件清單 → 依優先級一次優化一個 → 對照專案色彩／造型原則檢查一致性 → 使用者確認；目前風格「精緻簡單」，材質用網點與輕微漸變）
@@ -124,6 +128,34 @@ godot-games/
 ---
 
 ## 📜 決策與進度日誌
+
+### 2026-12-03 | 多 AI 協作：先在正式專案外試跑
+- **誰提的**：分工方式（Fable 5.2 規劃、Codex 的 GPT-6.2 Astra／Sol 做工程、Gemini 4 Neon 做視覺實驗）是 Codex 提的。Claude Code 補充：實驗放在正式專案外面、Driflow 維持「只有一個版本、在 main 上做」。
+- **用戶決定**：「就按你們兩個建議的來跑跑看吧，如果我做錯時請提醒我」。所以 Agent 看到用戶的做法會出錯時，要直接提醒。
+- **用戶的看法**：「其實單獨使用，我覺得 Claude 整體勝出的」「我還不知道你單純做規劃是不是有比較好」。所以試驗加了「Claude 自己全做」的對照組。
+- **做法**（Agent 提議）：實驗放 `labs/`，根目錄 `.gitignore` 已排除，只留在本機。第一個試驗是 `labs/2026-12-03-toon-render/`：Claude 自己全做一份、Codex（GPT-6.2 Astra）照 Claude 寫的 `BRIEF.md` 做一份，各在自己的資料夾；比較時把截圖隨機標成 A／B，Clyde 選完才揭曉。結果要不要用進正式遊戲，之後另外決定。
+- **Gemini 這次不參加**：用戶「我沒有 NEON，SORRY，忽略 GEMINI」。
+- **Claude 分兩組**：用戶「我也不知道 fable 跟 opus 差多少」，選了「Run both」。結果是三組：`claude-fable/`（Fable 5.2）、`claude-opus/`（Opus 5.5）、`codex/`（GPT-6.2 Astra），截圖隨機標成 A／B／C。投入程度三組都設「高／high」（Agent 建議，用戶照著設）。
+- **第一輪結果**：三組都交了能跑的專案，都達到 60 FPS。用戶沒有選，因為「這個場景有點太簡單了」「三維模型沒有的細節，就不應該加」（其中一組自己加了門、窗和屋簷）。第一輪當成暖身，對照表留在 `labs/2026-12-03-toon-render/_eval/KEY.md`。
+- **第二輪**（用戶決定題目：「用 Driflow 的女主角和街道做第二輪」「女主應該切換到另一個模型」）：`labs/2026-12-03-toon-render-round2/`。模型、鏡頭、姿勢、截圖工具都由 Claude Code 先做好並鎖定，三組從完全一樣的專案開始，只准寫 shader、調光和後製，不准改模型或加細節，做完用檢查碼核對。Driflow 的模型只複製到 `labs/`（不進 git），沒有動 Driflow 本身。
+- **第二輪結果**（盲測，用戶選完才揭曉）：近景用戶選 Opus 5.5，全景選 Fable 5.2，Codex（GPT-6.2 Astra）兩個鏡頭都不是第一。用戶對 Fable：「其實很好」但「側邊光太強……像紙片人」；對 Opus：「臉有點太紅」「描線太黑」；對 Codex：「有點刷白」但「更夢幻、更文青」「還蠻有特色」。三組都沒改模型，都在 94 FPS 以上。只有一題、一位評審，不能當成模型的總排名。全文見 `labs/2026-12-03-toon-render-round2/RESULT_SUMMARY.md`（只在本機）。
+- **之後**：用戶請 Fable 那組把邊緣光調弱兩次（v2、v3），說「v3 可以」。
+- **用戶決定（2026-12-03）：先不把這個畫風做進 Driflow。**「我們把 Driflow 做完，就是機制先探索完，先不改這種大視覺。」所以 Driflow 現在的重點是把機制探索完，不做大的視覺改動。交接文件 `labs/2026-12-03-toon-render-round2/DRIFLOW_INTEGRATION_BRIEF.md` 留著備用；用戶也說過，之後真的要做的話，要保留切回原本風格的能力。同一天用戶要求「把 v3 的 shader 存進 Driflow 的私有 repo 當參考」：已複製到 `games/Driflow/docs/visuals/toon-look-20261203/`（有 `.gdignore`，遊戲沒有使用；資料夾位置和說明檔是 Agent 定的）。
+- **分工的結論**（用戶問「單純用 Fable 就行了，不需要再跟 Codex 協作，對不對」；以下是 Agent 的回答，用戶沒有反對）：平常用 Claude 就好，不需要「Claude 規劃、Codex 動手」；難的用 Fable、一般的用 Opus 以節省 Fable 額度；Codex 當備用（額度用完或想要第二個意見時），給它獨立、講清楚的小任務。
+
+### 哪個遊戲現在由誰負責（2026-12-03，Agent 依現況整理，用戶可改）
+
+用戶 2026-12-03 同意「等結果出來再加那張表」。原則（Agent 提議、用戶看過）：一個遊戲同一時間只讓一個 AI 動手；換手前先把工作 commit；實驗放 `labs/`。
+
+| 遊戲 | 現在誰在做 | 備註 |
+|---|---|---|
+| Tobi（`tobi-3d`） | Claude Code（《TOBI 大冒險》session） | Codex 12-02 之後沒有再動；那個 session 已把大部分修改 commit（12-03 查），還在繼續做 |
+| 友愛鎮 couch-town | Claude Code（友愛鎮 session） | 12 項視覺優化已 commit（`19725be`）；之後還有進行中的修改 |
+| Driflow | Claude Code（Driflow session） | 目前停著 |
+| Pixel Adventure、2D AVG | 沒人在做 | |
+| `labs/` 實驗 | 誰都可以，各寫各的資料夾 | 只在本機，不進 git |
+| Codex | 目前沒有負責的遊戲 | 第二輪試驗後，分工由用戶決定 |
+- **入口**：新增 `GEMINI.md`（根目錄和 Tobi、Driflow、Pixel Adventure 各一份）。Antigravity 也會讀 `AGENTS.md` 和 `.agents/rules/`，但每個規則檔只自動載入前 12,000 字，所以 `GEMINI.md` 要它自己完整讀長的檔案。
 
 ### 2026-12-02～03 | couch-town 視覺優化 #1–#12；視覺優化都要留前後對照
 - **用戶**：問「你有可能把整體的美術優化升級嗎」，之後逐項同意（「Yes, start #1」…「Yes, after reset」），最後說「Yes, commit」；中途要求「每一次做這種視覺優化，記得記錄一下前後的對比」
