@@ -26,6 +26,10 @@ func _draw() -> void:
 	draw_rect(Rect2(wall.position.x, wall.position.y, 1, wall.size.y), Palette.PAPER)
 	draw_rect(Rect2(wall.end.x - 3, wall.position.y, 3, wall.size.y), Palette.CREAM_DARK)
 	draw_rect(Rect2(wall.position.x, wall.position.y, wall.size.x, 3), Palette.SHADOW_DEEP)
+	# 屋簷投影往下用網點淡出（視覺優化 #5，跟民宅一樣）
+	var phase := Vector2i(global_position)
+	PixelArt.halftone(self, Rect2i(int(wall.position.x), int(wall.position.y) + 3, int(wall.size.x), 2), Palette.CREAM_DARK, PixelArt.DOTS_50, phase)
+	PixelArt.halftone(self, Rect2i(int(wall.position.x), int(wall.position.y) + 5, int(wall.size.x), 2), Palette.CREAM_DARK, PixelArt.DOTS_25, phase)
 	# 牆腳（咖啡廳主色：深青）
 	draw_rect(Rect2(wall.position.x, -4, wall.size.x, 4), Palette.TEAL)
 	draw_rect(Rect2(wall.position.x, -4, wall.size.x, 1), Palette.TEAL_LIGHT)

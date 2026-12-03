@@ -132,24 +132,9 @@ func _rise(i: int, p: Player) -> void:
 
 
 func _draw() -> void:
-	# 墓園地面：比較乾的草、碎石小路
-	var dry := Palette.GRASS.lerp(Palette.HONEY_DARK, 0.22)
-	draw_rect(Rect2(-86, -106, 172, 106), dry)
-	# 邊緣不規則地融進草地
-	for i in range(0, 184, 4):
-		var v := PixelArt.hash2(i, 7, 43)
-		draw_rect(Rect2(-92 + i, -112 + (v % 7), 4, 6 - (v % 7) + 1), dry)
-		draw_rect(Rect2(-92 + (v % 6), -106 + i * 0.55, 6 - (v % 6), 4), dry)
-		draw_rect(Rect2(86, -106 + i * 0.55, (v >> 3) % 6 + 1, 4), dry)
-	for i in range(28):
-		var v := PixelArt.hash2(i, 3, 41)
-		draw_rect(Rect2(-88 + (v % 176), -108 + ((v >> 2) % 100), 2, 1), Palette.GRASS_DARK)
-	draw_rect(Rect2(-6, -20, 12, 20), Palette.STONE)
-	draw_rect(Rect2(-66, -24, 132, 6), Palette.STONE)
-	for x in range(-64, 64, 6):
-		draw_rect(Rect2(x, -24, 1, 6), Palette.STONE_DARK)
-	for y in range(-20, 0, 5):
-		draw_rect(Rect2(-6, y, 12, 1), Palette.STONE_DARK)
+	# 視覺優化 #3（2026-12-02）：不再畫一塊「比較乾的草」長方形（色盤外的 lerp 色、邊緣看得出是方塊）；
+	# 墓園就在鎮上同一片草地上，靠石板路、舊墓和墓穴認出來。
+	_draw_paths()
 	# 后土（土地公）小石碑
 	_draw_houtu(Vector2(-84, -48))
 	for t in old_tombs:
@@ -170,34 +155,68 @@ func _stir(i: int) -> float:
 	return clampf((_buried_for[i] - (rise_time - STIR_TIME)) / STIR_TIME, 0.0, 1.0)
 
 
-## 台灣傳統墓：後面是長草的墓龜（土丘），前面一圈石砌墓手，中間墓碑，最前面供桌與兩炷香。
+## 石板路：從人行道一路通到正中間那座舊墓，中途一條橫的路通往四個墓穴（之前只畫到一半，看起來沒畫完）。
+## 跟人行道同一種畫法：STONE 石板、STONE_DARK 1px 縫，暗邊在右／下（光從左上來），不畫亮線。
+func _draw_paths() -> void:
+	var axis_top := int(old_tombs[1].y) if old_tombs.size() > 1 else -88
+	# 直路：人行道 → 正中間的舊墓
+	draw_rect(Rect2(-5, axis_top, 10, -axis_top), Palette.STONE)
+	draw_rect(Rect2(4, axis_top, 1, -axis_top), Palette.STONE_DARK)
+	draw_rect(Rect2(-5, axis_top, 1, -axis_top), Palette.STONE_DARK)
+	for y in range(axis_top + 6, 0, 6):
+		draw_rect(Rect2(-5, y, 10, 1), Palette.STONE_DARK)
+	# 橫路：通往左右兩排墓穴，兩頭收邊
+	draw_rect(Rect2(-60, -24, 120, 6), Palette.STONE)
+	draw_rect(Rect2(-60, -19, 120, 1), Palette.STONE_DARK)
+	draw_rect(Rect2(-60, -24, 120, 1), Palette.STONE_DARK)
+	draw_rect(Rect2(-60, -24, 1, 6), Palette.STONE_DARK)
+	draw_rect(Rect2(59, -24, 1, 6), Palette.STONE_DARK)
+	for x in range(-54, 60, 6):
+		if x > -6 and x < 6:
+			continue
+		draw_rect(Rect2(x, -24, 1, 6), Palette.STONE_DARK)
+	# 十字路口：直路從橫路中間穿過去
+	draw_rect(Rect2(-4, -23, 8, 4), Palette.STONE)
+
+
+## 台灣傳統墓（視覺優化 #3 重畫）：後面是隆起、長草的墓龜（主角，最大的形狀）；
+## 墓碑立在墓龜前面；兩條低矮的石砌墓手從墓碑兩旁往前伸，圍出石板鋪的墓埕，開口朝鏡頭；墓埕中間一張小供桌、兩炷香。
+## 之前的墓手是兩串往外斜的小方塊（像蜘蛛腳），石圈又把墓龜圍成一池綠水，看不出是隆起的土丘。
+## 原點 c 在墓的最前緣；光從左上來：墓龜左上亮、右下暗；石牆頂面亮、朝鏡頭的面暗；投影落在右後方。
 func _draw_tomb(c: Vector2) -> void:
-	PixelArt.ellipse(self, Rect2(c.x - 13, c.y - 22, 26, 14), Palette.LEAF_DARK)
-	PixelArt.ellipse(self, Rect2(c.x - 11, c.y - 22, 20, 10), Palette.LEAF)
-	draw_rect(Rect2(c.x - 6, c.y - 20, 4, 2), Palette.LEAF_LIGHT)
-	# 墓手（左右兩道弧形石牆）
-	for side in [-1, 1]:
-		for k in range(5):
-			var x: float = c.x + side * (9 + k)
-			var y := c.y - 12 + k * 2
-			draw_rect(Rect2(x - 1, y, 3, 3), Palette.STONE_DARK)
-			draw_rect(Rect2(x - 1, y, 3, 1), Palette.STONE_LIGHT)
-	draw_rect(Rect2(c.x - 9, c.y - 13, 18, 4), Palette.STONE)
-	draw_rect(Rect2(c.x - 9, c.y - 13, 18, 1), Palette.STONE_HL)
-	# 墓碑（紅字）
-	draw_rect(Rect2(c.x - 4, c.y - 18, 8, 10), Palette.INK_SOFT)
-	draw_rect(Rect2(c.x - 3, c.y - 17, 6, 9), Palette.STONE_LIGHT)
-	draw_rect(Rect2(c.x - 5, c.y - 19, 10, 2), Palette.STONE_DARK)
-	for k in range(3):
-		draw_rect(Rect2(c.x - 2 + k * 2, c.y - 15, 1, 5), Palette.VERMILION)
-	# 供桌與香
-	draw_rect(Rect2(c.x - 7, c.y - 7, 14, 3), Palette.STONE)
-	draw_rect(Rect2(c.x - 7, c.y - 7, 14, 1), Palette.STONE_HL)
-	draw_rect(Rect2(c.x - 7, c.y - 4, 14, 1), Palette.STONE_DARK)
-	draw_rect(Rect2(c.x - 2, c.y - 11, 1, 4), Palette.VERMILION)
-	draw_rect(Rect2(c.x + 1, c.y - 11, 1, 4), Palette.VERMILION)
-	draw_rect(Rect2(c.x - 2, c.y - 12, 1, 1), Palette.TILE_LIGHT)
-	draw_rect(Rect2(c.x + 1, c.y - 12, 1, 1), Palette.TILE_LIGHT)
+	var x := c.x
+	var y := c.y
+	# 投影（右後方，跟全鎮的物件一樣）
+	PixelArt.ellipse(self, Rect2(x - 10, y - 24, 28, 19), Palette.SHADOW)
+	# 墓龜：三階明暗的長草土丘；比樹冠扁、比較寬，貼著地面，才不會看起來像一棵樹
+	PixelArt.ellipse(self, Rect2(x - 13, y - 25, 26, 13), Palette.LEAF_DARK)
+	PixelArt.ellipse(self, Rect2(x - 13, y - 25, 23, 11), Palette.LEAF)
+	PixelArt.ellipse(self, Rect2(x - 10, y - 24, 10, 3), Palette.LEAF_LIGHT)
+	# 墓埕的地面（比牆頂暗一階，看起來是凹下去的院子）
+	draw_rect(Rect2(x - 11, y - 12, 22, 8), Palette.STONE_DARK)
+	# 墓手：後牆＋左右兩條手臂（頂面本色、朝鏡頭的面暗）。整座墓壓在中間調，
+	# 最亮的只有墓碑碑面——舊墓不能互動，不能比墓穴、棺材搶眼。
+	draw_rect(Rect2(x - 13, y - 13, 26, 2), Palette.STONE)
+	draw_rect(Rect2(x - 13, y - 11, 26, 1), Palette.STONE_DARK)
+	for ax in [x - 13, x + 10]:
+		draw_rect(Rect2(ax, y - 13, 3, 9), Palette.STONE)
+		draw_rect(Rect2(ax, y - 4, 3, 1), Palette.STONE_DARK)
+	draw_rect(Rect2(x - 13, y - 13, 1, 9), Palette.STONE_LIGHT)   # 左臂外側受光
+	draw_rect(Rect2(x - 14, y - 13, 1, 10), Palette.STONE_DARK)
+	draw_rect(Rect2(x + 13, y - 13, 1, 10), Palette.STONE_DARK)
+	draw_rect(Rect2(x - 10, y - 11, 1, 7), Palette.STONE_DARK)
+	draw_rect(Rect2(x + 9, y - 11, 1, 7), Palette.STONE_DARK)
+	# 墓碑：立在後牆中間、擋在墓龜前面；石框、淺色碑面、一行紅字
+	draw_rect(Rect2(x - 4, y - 19, 9, 1), Palette.STONE_DARK)
+	draw_rect(Rect2(x - 3, y - 18, 7, 8), Palette.STONE_DARK)
+	draw_rect(Rect2(x - 2, y - 17, 5, 6), Palette.STONE_LIGHT)
+	draw_rect(Rect2(x, y - 16, 1, 4), Palette.VERMILION)
+	# 供桌與兩炷香（香很短，只有一點紅和亮的香頭）
+	draw_rect(Rect2(x - 3, y - 7, 7, 2), Palette.STONE)
+	draw_rect(Rect2(x - 3, y - 5, 7, 1), Palette.STONE_DARK)
+	for sx in [x - 2, x + 2]:
+		draw_rect(Rect2(sx, y - 9, 1, 2), Palette.VERMILION)
+		draw_rect(Rect2(sx, y - 10, 1, 1), Palette.TILE_LIGHT)
 
 
 func _draw_open_plot(c: Vector2) -> void:
@@ -214,12 +233,14 @@ func _draw_new_grave(c: Vector2, stir: float = 0.0) -> void:
 	# 新墳：土堆、木牌、一條黃封條
 	if stir > 0.0 and (Time.get_ticks_msec() / int(lerpf(160.0, 60.0, stir))) % 2 == 0:
 		c.x += 1   # 快出來了：墳在抖，越接近越快
+	PixelArt.ellipse(self, Rect2(c.x - 8, c.y - 10, 22, 10), Palette.SHADOW)
 	PixelArt.ellipse(self, Rect2(c.x - 11, c.y - 9, 22, 11), Palette.HONEY_DARK)
 	PixelArt.ellipse(self, Rect2(c.x - 9, c.y - 9, 16, 7), Palette.HONEY)
 	draw_rect(Rect2(c.x - 2, c.y - 17, 5, 10), Palette.WOOD_DARK)
 	draw_rect(Rect2(c.x - 1, c.y - 16, 3, 8), Palette.WOOD_LIGHT)
 	draw_rect(Rect2(c.x, c.y - 15, 1, 5), Palette.INK)
-	var seal := Palette.MUSTARD.lerp(Palette.PAPER, stir * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.02)))
+	# 封條發光：芥末黃和白之間閃（不用 lerp 調中間色），越接近出來閃得越久
+	var seal := Palette.PAPER if stir > 0.0 and sin(Time.get_ticks_msec() * 0.02) > 1.0 - stir * 1.6 else Palette.MUSTARD
 	draw_rect(Rect2(c.x - 6, c.y - 6, 3, 5), seal)
 	draw_rect(Rect2(c.x - 5, c.y - 5, 1, 3), Palette.VERMILION)
 	if stir > 0.0:
@@ -241,7 +262,8 @@ func _draw_rise_puff(c: Vector2, t: float) -> void:
 
 
 func _draw_houtu(c: Vector2) -> void:
-	draw_rect(Rect2(c.x - 4, c.y - 9, 8, 9), Palette.INK_SOFT)
+	PixelArt.ellipse(self, Rect2(c.x - 2, c.y - 6, 10, 7), Palette.SHADOW)
+	draw_rect(Rect2(c.x - 4, c.y - 9, 8, 9), Palette.STONE_DARK)
 	draw_rect(Rect2(c.x - 3, c.y - 8, 6, 8), Palette.STONE)
 	draw_rect(Rect2(c.x - 5, c.y - 10, 10, 2), Palette.STONE_DARK)
 	draw_rect(Rect2(c.x - 1, c.y - 7, 2, 5), Palette.VERMILION)

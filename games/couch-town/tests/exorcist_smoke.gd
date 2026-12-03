@@ -55,6 +55,7 @@ func _run() -> void:
 	await _tap(&"p1_interact")
 	_expect(await _until(func() -> bool: return p1.form == Player.Form.EXORCIST, 90), "Taking the cross makes you the exorcist")
 	_expect(p1.holy_water == Player.HOLY_WATER, "...with %d holy water" % Player.HOLY_WATER)
+	_expect(church._church_state() & 2 != 0, "The cross is gone from the church door while someone has it")
 	await _until(func() -> bool: return not p1.is_transforming(), 60)
 	# 一次一位
 	level.set_p2_ai(false)
@@ -117,6 +118,7 @@ func _run() -> void:
 	_expect(_has_prompt(p1, "REFILL HOLY WATER"), "Back at the church: REFILL HOLY WATER")
 	await _tap(&"p1_interact")
 	_expect(p1.holy_water == Player.HOLY_WATER and church.basin_wait() > 0.0, "Holy water is full again; the basin needs time")
+	_expect(church._church_state() & 4 != 0, "...and the basin by the door is drawn dry until it refills")
 	p1.holy_water -= 1
 	await _frames(3)
 	_expect(not church.can_interact(p1) and _has_prompt(p1, "BASIN REFILLS"), "Right after, the empty basin can't refill you (you're told when)")

@@ -50,6 +50,43 @@ static func sprite(ci: CanvasItem, origin: Vector2, rows: PackedStringArray, leg
 			x += run
 
 
+# ─── 網點（全場唯一的網點規格，2026-12-02 用戶同意；見 docs/VISUAL_POLISH.md） ───
+## 4×4 有序抖色（Bayer）。點的位置對齊世界座標，所以全場同一個格線、同一個角度。
+## 只用三種密度：DOTS_25、DOTS_50、DOTS_75；顏色只用同一材質相鄰的兩階，不產生新顏色。
+## 注意：4×4 的格子要至少兩列（最好四列）才是標示的密度；只畫一列會變成 0%、50% 或 100%。
+const BAYER4 := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+const DOTS_25 := 4
+const DOTS_50 := 8
+const DOTS_75 := 12
+
+
+## (x, y) 這一點在這個密度下要不要點。
+static func dot_on(x: int, y: int, level: int) -> bool:
+	return BAYER4[(y & 3) * 4 + (x & 3)] < level
+
+
+## 在 r 範圍內，用 color 點上 level 密度的網點。同一列連續的點合併成一筆。
+## phase：畫布原點的世界座標（例如 Vector2i(global_position)），讓不同物件的網點都對齊同一個世界格子；
+## 原點本來就在 (0, 0) 或 4 的倍數上的物件可以不給。
+static func halftone(ci: CanvasItem, r: Rect2i, color: Color, level: int, phase: Vector2i = Vector2i.ZERO) -> void:
+	if level <= 0:
+		return
+	if level >= 16:
+		ci.draw_rect(Rect2(r), color)
+		return
+	for y in range(r.position.y, r.end.y):
+		var x := r.position.x
+		while x < r.end.x:
+			if not dot_on(x + phase.x, y + phase.y, level):
+				x += 1
+				continue
+			var run := 1
+			while x + run < r.end.x and dot_on(x + run + phase.x, y + phase.y, level):
+				run += 1
+			ci.draw_rect(Rect2(x, y, run, 1), color)
+			x += run
+
+
 ## 1px 的亮邊／暗邊框（上左亮、下右暗），讓平面看起來有厚度。
 static func bevel(ci: CanvasItem, r: Rect2, light: Color, dark: Color) -> void:
 	ci.draw_rect(Rect2(r.position.x, r.position.y, r.size.x, 1), light)

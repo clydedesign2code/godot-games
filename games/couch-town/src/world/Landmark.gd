@@ -24,6 +24,7 @@ var interact_reach := 14.0
 ## 教堂的聖水盆：補一次聖水後要等多久才又滿（秒）。Agent 定的預設，待試玩調整。
 const BASIN_REFILL := 20.0
 var _basin_wait := 0.0
+var _drawn_state := -1
 
 
 func _ready() -> void:
@@ -38,6 +39,23 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_basin_wait = maxf(0.0, _basin_wait - delta)
+	# 門上的十字架被拿走、聖水盆乾了又滿：狀態變了才重畫
+	var state := _church_state()
+	if state != _drawn_state:
+		_drawn_state = state
+		queue_redraw()
+
+
+## 教堂門口畫成什麼樣子：bit 0 = 能用（Rules.church）、bit 1 = 十字架被拿走了、bit 2 = 聖水盆乾的。
+func _church_state() -> int:
+	if Engine.is_editor_hint() or not is_inside_tree():
+		return 1
+	var st := 1 if Rules.church else 0
+	if current_exorcist() != null:
+		st |= 2
+	if _basin_wait > 0.0:
+		st |= 4
+	return st
 
 
 # ─── 香爐互動：上香變道士（全鎮只能一位）、再上一次變回人 ───
@@ -228,7 +246,12 @@ func _draw_church() -> void:
 	# 中殿正面（石牆）
 	var wall := Rect2(r.position.x + 4, -54, w - 8, 54)
 	_stone_wall(wall, 3)
+	draw_rect(Rect2(wall.end.x - 2, wall.position.y, 2, wall.size.y), Palette.STONE)   # 右緣背光（跟民宅一樣左亮右暗）
 	draw_rect(Rect2(wall.position.x, wall.position.y, wall.size.x, 3), Palette.SHADOW_DEEP)
+	# 屋簷投影往下用網點淡出（跟民宅、咖啡廳一樣）
+	var phase := Vector2i(global_position)
+	PixelArt.halftone(self, Rect2i(int(wall.position.x), int(wall.position.y) + 3, int(wall.size.x), 2), Palette.STONE, PixelArt.DOTS_50, phase)
+	PixelArt.halftone(self, Rect2i(int(wall.position.x), int(wall.position.y) + 5, int(wall.size.x), 2), Palette.STONE, PixelArt.DOTS_25, phase)
 	# 扶壁與彩繪玻璃窗（塔的兩側各兩扇）
 	for sx in [-1.0, 1.0]:
 		for cx in [30.0, 56.0]:
@@ -277,8 +300,10 @@ func _draw_church() -> void:
 		var p := rose + Vector2(cos(a), sin(a)) * 4.0
 		draw_rect(Rect2(floorf(p.x - 1), floorf(p.y - 1), 3, 3), petals[i])
 	draw_rect(Rect2(rose.x - 1, rose.y - 1, 2, 2), Palette.MUSTARD)
-	# 拱門＋木門
+	# 拱門＋木門（視覺優化 #4，2026-12-02）：門框改成淺色石頭（左亮右暗），深色木門才不會跟塔身糊在一起
 	_arch(Rect2(-10, -30, 20, 30), Palette.STONE_DARK, Palette.STONE_DARK)
+	_arch(Rect2(-9, -29, 18, 29), Palette.STONE_LIGHT, Palette.STONE_LIGHT)
+	draw_rect(Rect2(8, -20, 1, 20), Palette.STONE)
 	_arch(Rect2(-8, -28, 16, 28), Palette.WOOD_DARK, Palette.WOOD_DARK)
 	for px in [-6, -3, 2, 5]:
 		draw_rect(Rect2(px, -22, 1, 21), Palette.WOOD)
@@ -287,11 +312,35 @@ func _draw_church() -> void:
 	draw_rect(Rect2(-8, -8, 16, 1), Palette.INK_SOFT)
 	draw_rect(Rect2(-3, -13, 1, 2), Palette.MUSTARD)
 	draw_rect(Rect2(2, -13, 1, 2), Palette.MUSTARD)
+	var state := _church_state()
+	var usable := state & 1 != 0
+	if usable:
+		# 門上的十字架（驅魔人在這裡拿）；被拿走了只剩一個沒曬褪色的十字形印子
+		if state & 2 == 0:
+			draw_rect(Rect2(-1, -26, 2, 7), Palette.MUSTARD)
+			draw_rect(Rect2(-3, -24, 6, 2), Palette.MUSTARD)
+			draw_rect(Rect2(0, -26, 1, 7), Palette.MUSTARD_DARK)
+			draw_rect(Rect2(2, -24, 1, 2), Palette.MUSTARD_DARK)
+		else:
+			draw_rect(Rect2(-1, -26, 2, 7), Palette.WOOD)
+			draw_rect(Rect2(-3, -24, 6, 2), Palette.WOOD)
 	# 台階
 	draw_rect(Rect2(-16, -4, 32, 2), Palette.STONE_LIGHT)
 	draw_rect(Rect2(-16, -4, 32, 1), Palette.STONE_HL)
 	draw_rect(Rect2(-19, -2, 38, 2), Palette.STONE)
 	draw_rect(Rect2(-19, -2, 38, 1), Palette.STONE_HL)
+	if usable:
+		# 聖水盆（門右邊的台階上，驅魔人在這裡補聖水）：有水是淺藍、剛補過還在等的時候是乾的
+		# 塔身是淺色石頭，所以盆和柱子都用深色石頭描一圈，才看得出形狀
+		var full := state & 4 == 0
+		draw_rect(Rect2(12, -10, 5, 6), Palette.STONE_DARK)
+		draw_rect(Rect2(13, -10, 2, 6), Palette.STONE)
+		draw_rect(Rect2(10, -5, 9, 1), Palette.STONE_DARK)
+		PixelArt.ellipse(self, Rect2(9, -15, 11, 6), Palette.STONE_DARK)
+		PixelArt.ellipse(self, Rect2(10, -14, 9, 4), Palette.STONE_LIGHT)
+		PixelArt.ellipse(self, Rect2(11, -13, 7, 2), Palette.GLASS if full else Palette.STONE_DARK)
+		if full:
+			draw_rect(Rect2(12, -13, 2, 1), Palette.GLASS_HL)
 	# 尖塔＋四角小尖頂
 	for py in range(24):
 		var half := int(round(18.0 * (1.0 - py / 24.0)))
@@ -314,6 +363,8 @@ func _draw_church() -> void:
 
 
 ## 石牆：一列列錯縫石塊，少數換色。
+## 視覺優化 #8（2026-12-02）：換色的石塊從三分之一以上減到約七分之一（亮的約 8%、暗的約 6%），
+## 跟人行道一樣安靜；之前一大片亮暗拼布，比民宅花很多。
 func _stone_wall(r: Rect2, seed: int) -> void:
 	draw_rect(r, Palette.STONE_LIGHT)
 	var y := int(r.position.y)
@@ -326,9 +377,9 @@ func _stone_wall(r: Rect2, seed: int) -> void:
 			var v := PixelArt.hash2(k, row, seed)
 			var x0 := maxi(x, int(r.position.x))
 			var x1 := mini(x + 10, int(r.end.x))
-			if v < 50:
+			if v < 20:
 				draw_rect(Rect2(x0, y, x1 - x0, h), Palette.STONE_HL)
-			elif v > 215:
+			elif v > 240:
 				draw_rect(Rect2(x0, y, x1 - x0, h), Palette.STONE)
 			if x >= int(r.position.x):
 				draw_rect(Rect2(x, y, 1, h), Palette.STONE)
@@ -478,7 +529,7 @@ func _door_gods(r: Rect2) -> void:
 	var half := r.size.x / 2.0
 	for k in range(2):
 		var x0 := r.position.x + k * half + 3
-		var face: Color = Palette.SKIN if k == 0 else Palette.VERMILION_DARK.lerp(Palette.INK_SOFT, 0.3)
+		var face: Color = Palette.SKIN if k == 0 else Palette.VERMILION_DARK   # 視覺優化 #7：不用 lerp 調色
 		# 頭盔、臉、鎧甲、長袍、兵器
 		draw_rect(Rect2(x0 + 3, r.position.y + 3, 6, 2), Palette.MUSTARD)
 		draw_rect(Rect2(x0 + 4, r.position.y + 5, 4, 4), face)
@@ -636,7 +687,7 @@ func _draw_censer() -> void:
 	var thick := 1
 	var puffs := 4
 	if _hint:
-		smoke = Palette.JADE_DARK.lerp(Palette.INK_SOFT, 0.35)
+		smoke = Palette.JADE_DARK   # 視覺優化 #12：之前用 lerp 調出色盤外的灰綠
 		thick = 2
 		puffs = 10
 	for k in range(3):
@@ -653,3 +704,5 @@ func _draw_censer() -> void:
 		var top := body.position.y - 9 - puffs * 3
 		PixelArt.ellipse(self, Rect2(-7 + drift, top - 5, 14, 7), Color(Palette.INK_SOFT, 0.55))
 		PixelArt.ellipse(self, Rect2(-5 + drift, top - 4, 10, 5), Color(Palette.JADE_DARK, 0.7))
+		# 雲頂左上一小團亮一點的綠（光從左上來）：看起來是一團煙，不是門神上的一塊髒污
+		PixelArt.ellipse(self, Rect2(-5 + drift, top - 5, 6, 3), Color(Palette.JADE, 0.7))

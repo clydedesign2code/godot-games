@@ -115,6 +115,7 @@ godot-games/
 - `stylized-diorama-art`（場景／角色美術指導：光色、形體、迭代自審；Claude Code 與 Codex 共用）
 - `character-prop-sop`（人物／物品製作 SOP：參考、規格檔、遊戲姿勢自動量測、使用者閘門）
 - `visual-polish-sop`（全專案共用的視覺優化流程：拆物件清單 → 依優先級一次優化一個 → 對照專案色彩／造型原則檢查一致性 → 使用者確認；目前風格「精緻簡單」，材質用網點與輕微漸變）
+  - **每次視覺優化都要留改前／改後對照**（用戶 2026-12-02：「每一次我們如果有做這種視覺優化的話，記得記錄一下前後的對比」，所有專案都適用）：在遊戲實際鏡頭、同一個站位拍改前和改後，存進該專案的文件資料夾，做成一張上下對照圖，並列在該專案的視覺優化清單裡。couch-town 的做法：圖放 `docs/visual_polish/`，對照圖用 `tests/compare_images.gd` 合成，清單在 `docs/VISUAL_POLISH.md`。完整規則（檔名不可覆蓋、紀錄只增不刪）見上方「全局規則：視覺優化一定要留改前／改後紀錄」。
 - `pdc-review`（謎題依賴圖：從目標倒推前置條件、AND／OR、並行路線、線索與死局審查、實作驗收案例；2d-avg 與 Driflow 共用）
 - `godot_expert`（我們在 Godot 4.6.2 實際踩過的坑與做法，依主題分組：測試與擷取、渲染、輸入與 GUI、GDScript 與場景檔、物理與關卡、角色動作與 IK、聲音、Blender；寫或測 Godot 程式前先查。通用系統做法讀 `vendor/godotprompter`）
 - `vendor/godotprompter/*`（外部收錄、已審查：`save-load`、`input-handling`、`camera-system`、`audio-system`、`assets-pipeline`、`godot-grill`；先讀同資料夾 `VENDOR.md` 的使用規則：專案規則優先、我們用 Godot 4.6 所以 4.7 的內容不適用、只用 GDScript）
@@ -123,6 +124,12 @@ godot-games/
 ---
 
 ## 📜 決策與進度日誌
+
+### 2026-12-02～03 | couch-town 視覺優化 #1–#12；視覺優化都要留前後對照
+- **用戶**：問「你有可能把整體的美術優化升級嗎」，之後逐項同意（「Yes, start #1」…「Yes, after reset」），最後說「Yes, commit」；中途要求「每一次做這種視覺優化，記得記錄一下前後的對比」
+- **做法**（Agent，照 `visual-polish-sop`）：先拍實際鏡頭、列出 12 項物件清單與一條網點規格，用戶同意後一次改一項：馬路、人行道、墓園、教堂門口、屋頂、民宅的窗、宮廟廟埕、教堂石牆、樹、草地與樹籬、路燈的影子、夜裡亮的路燈與警示濃煙。全場新增唯一的網點工具 `PixelArt.halftone`，不再用 `lerp()` 調色盤外的顏色。清單、每項的改法與一致性檢查見 `games/couch-town/docs/VISUAL_POLISH.md`
+- **前後對照**：每項的改前、改後、上下對照圖都在 `games/couch-town/docs/visual_polish/`（對照圖用新的 `tests/compare_images.gd` 合成，不會覆蓋舊檔）；這條規則寫在上面「推薦技能組合」的 `visual-polish-sop` 底下
+- **用量**：週用量到 99% 時 Agent 依「資源優先級」建議暫停，用戶選擇先做 #11、#12 等重置後由排程接著做
 
 ### 2026-12-02 | 全局規則：視覺優化留改前／改後紀錄
 - **用戶提、用戶決定**：所有遊戲做視覺優化都要記錄前後對比，以後才知道改了什麼、怎麼演進

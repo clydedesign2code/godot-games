@@ -65,7 +65,7 @@ func _draw() -> void:
 	_draw_plaza()
 	_draw_kerb(north_walk.y)
 	_draw_road()
-	_draw_walk(south_walk)
+	_draw_walk(south_walk, true)
 	_draw_cafe_floor()
 
 
@@ -73,14 +73,16 @@ func _draw_grass() -> void:
 	var w := level_size.x
 	var h := level_size.y
 	draw_rect(Rect2(0, 0, w, h), Palette.GRASS)
-	# 大塊明暗斑（避免一整片同色）
+	# 大塊明暗（避免一整片同色）。視覺優化 #10（2026-12-02）：之前是 lerp 調出的淺綠、深綠橢圓色斑（色盤外）；
+	# 改成一小叢比較密的亮草或暗草，只用 GRASS_LIGHT／GRASS_DARK——看起來是草長得不一樣，不是一塊塊色斑。
 	for cy in range(0, h, 16):
 		for cx in range(0, w, 16):
 			var v := PixelArt.hash2(cx, cy, 1)
-			if v < 34:
-				PixelArt.ellipse(self, Rect2(cx - 4, cy + 2, 22, 9), Palette.GRASS.lerp(Palette.GRASS_LIGHT, 0.45))
-			elif v > 228:
-				PixelArt.ellipse(self, Rect2(cx - 2, cy + 4, 18, 7), Palette.GRASS.lerp(Palette.GRASS_DARK, 0.35))
+			if v < 34 or v > 228:
+				var blade := Palette.GRASS_LIGHT if v < 34 else Palette.GRASS_DARK
+				for k in range(7):
+					var q := PixelArt.hash2(cx + k, cy, 4)
+					draw_rect(Rect2(cx - 2 + q % 18, cy + 3 + (q >> 4) % 7, 1, 2), blade)
 	# 草叢與小花
 	for cy in range(0, h, 6):
 		for cx in range(0, w, 6):
@@ -98,7 +100,14 @@ func _draw_grass() -> void:
 				draw_rect(Rect2(x, y + 1, 1, 1), Palette.GRASS_DARK)
 
 
-func _draw_walk(span: Vector2i) -> void:
+## 人行道（視覺優化 #2，2026-12-02）：
+##   - 只用 STONE_DARK／STONE／STONE_LIGHT（不再用 lerp 調出色盤外的暗石板）。
+##   - 拿掉每塊石板上緣的 STONE_HL 亮線：那些亮線讓人行道成了全畫面最亮、最花的大塊面。縫還是 STONE_DARK 1px。
+##   - 亮一點的石板從約四分之一減到約十分之一。
+##   - 北側（遊戲層）：靠房子、草地那一邊兩列 25% 網點，像牆腳的陰影，人行道有了前後；靠馬路的路緣仍是最亮的一條線。
+##   - 南側（前景，離鏡頭最近）：上緣一列 STONE_HL 是被太陽照到的路緣；下緣是南邊柵欄落下的影子，兩列 25%、兩列 50% 網點往下變暗，把遊戲層框起來。
+##     （試過整條鋪 25% 網點：看起來像金屬格柵，不像石頭——網點只用在淡出和影子，不拿來鋪整片顏色。）
+func _draw_walk(span: Vector2i, foreground: bool = false) -> void:
 	var w := level_size.x
 	var y0 := span.x
 	var y1 := span.y
@@ -111,38 +120,37 @@ func _draw_walk(span: Vector2i) -> void:
 		var offset := 8 if row % 2 == 1 else 0
 		for tx in range(-offset, w, 16):
 			var v := PixelArt.hash2(tx, ty, 5)
-			var tile := Rect2(tx, ty, 16, th)
-			if v < 70:
-				draw_rect(tile, Palette.STONE_LIGHT)
-			elif v > 225:
-				draw_rect(tile, Palette.STONE_DARK.lerp(Palette.STONE, 0.55))
-			draw_rect(Rect2(tx + 1, ty, 14, 1), Palette.STONE_HL)              # 上緣受光
+			if v < 26:
+				draw_rect(Rect2(tx + 1, ty, 15, th - 1), Palette.STONE_LIGHT)
 			draw_rect(Rect2(tx, ty, 1, th), Palette.STONE_DARK)                 # 縫
 			if v % 7 == 0:
 				draw_rect(Rect2(tx + 4 + v % 8, ty + 3 + v % 4, 1, 1), Palette.STONE_DARK)
 		draw_rect(Rect2(0, ty + th - 1, w, 1), Palette.STONE_DARK)
+	if foreground:
+		draw_rect(Rect2(0, y0, w, 1), Palette.STONE_HL)
+		PixelArt.halftone(self, Rect2i(0, y1 - 4, w, 2), Palette.STONE_DARK, PixelArt.DOTS_25)
+		PixelArt.halftone(self, Rect2i(0, y1 - 2, w, 2), Palette.STONE_DARK, PixelArt.DOTS_50)
+	else:
+		PixelArt.halftone(self, Rect2i(0, y0, w, 2), Palette.STONE_DARK, PixelArt.DOTS_25)
 
 
-## 廟埕：比人行道大的灰色花崗石板，中間一條通往廟門的石板路。
+## 廟埕：比人行道大、比較深的花崗石板，中間一條通往廟門的淺色石板路。
+## 視覺優化 #7（2026-12-02）：底色改成色盤裡的 STONE_DARK（之前是 lerp 調出來的）；石板之間是淺色的灰縫（STONE），
+## 不再每塊上緣畫亮線、不再隨機換色——深色花崗石配淺灰縫，安靜，中間的淺色石板路把視線帶到香爐和廟門。
 func _draw_plaza() -> void:
 	if plaza_x.y <= plaza_x.x:
 		return
 	var y0 := north_walk.x
 	var h := north_walk.y - north_walk.x
-	draw_rect(Rect2(plaza_x.x, y0, plaza_x.y - plaza_x.x, h), Palette.STONE_DARK.lerp(Palette.STONE, 0.45))
+	draw_rect(Rect2(plaza_x.x, y0, plaza_x.y - plaza_x.x, h), Palette.STONE_DARK)
 	var row := 0
 	for ty in range(y0, north_walk.y, 7):
 		var off := 12 if row % 2 else 0
+		if ty > y0:
+			draw_rect(Rect2(plaza_x.x, ty, plaza_x.y - plaza_x.x, 1), Palette.STONE)
 		for tx in range(plaza_x.x - off, plaza_x.y, 24):
-			var x0 := maxi(tx, plaza_x.x)
-			var x1 := mini(tx + 24, plaza_x.y)
-			if x1 <= x0:
-				continue
-			var v := PixelArt.hash2(tx, ty, 17)
-			if v < 70:
-				draw_rect(Rect2(x0, ty, x1 - x0, mini(7, north_walk.y - ty)), Palette.STONE)
-			draw_rect(Rect2(x0, ty, x1 - x0, 1), Palette.STONE_LIGHT)
-			draw_rect(Rect2(x0, ty, 1, mini(7, north_walk.y - ty)), Palette.STONE_DARK)
+			if tx > plaza_x.x:
+				draw_rect(Rect2(tx, ty, 1, mini(7, north_walk.y - ty)), Palette.STONE)
 		row += 1
 	var mid := (plaza_x.x + plaza_x.y) / 2
 	draw_rect(Rect2(mid - 12, y0, 24, h), Palette.STONE_LIGHT)
@@ -160,19 +168,23 @@ func _draw_kerb(y: int) -> void:
 		draw_rect(Rect2(x, y + 1, 1, 1), Palette.INK_SOFT)
 
 
+## 馬路（視覺優化 #1，2026-12-02）：只用 ROAD_DARK／ROAD／ROAD_LIGHT／ROAD_LINE 四色，不再用 lerp 調出色盤外的顏色。
+##   - 北側路緣的投影：2px 實色，往下兩列 50%、兩列 25% 網點淡出（太陽在左前上方，路緣的影子落在路面上）。
+##   - 路面中間是本色；靠南側路緣的水溝邊兩列 25% 網點，讓整條路有一點拱起的感覺。
+##   - 柏油顆粒保留（不規則材質），暗顆粒減半，看起來不髒。
+##   - 中線虛線與斑馬線改成乾淨的實色條（之前隨機的缺角像雜訊）；斑馬線在投影下面、上下留白一樣多。
 func _draw_road() -> void:
 	var w := level_size.x
 	var y0 := road.x
 	var y1 := road.y
 	draw_rect(Rect2(0, y0, w, y1 - y0), Palette.ROAD)
-	draw_rect(Rect2(0, y0, w, 2), Palette.ROAD_DARK)                     # 路緣投影
-	# 柏油顆粒
-	for cy in range(y0 + 2, y1, 3):
+	# 柏油顆粒（避開投影和水溝邊）
+	for cy in range(y0 + 6, y1 - 3, 3):
 		for cx in range(0, w, 3):
 			var v := PixelArt.hash2(cx, cy, 8)
 			if v < 26:
 				draw_rect(Rect2(cx + v % 3, cy, 1, 1), Palette.ROAD_LIGHT)
-			elif v > 236:
+			elif v > 246:
 				draw_rect(Rect2(cx + v % 3, cy, 1, 1), Palette.ROAD_DARK)
 	# 中線虛線（斑馬線處留空）
 	var mid := (y0 + y1) / 2
@@ -180,21 +192,25 @@ func _draw_road() -> void:
 		if x + 16 > crosswalk_x.x - 4 and x < crosswalk_x.y + 4:
 			continue
 		draw_rect(Rect2(x, mid - 1, 16, 2), Palette.ROAD_LINE)
-		draw_rect(Rect2(x, mid, 16, 1), Palette.ROAD_LINE.lerp(Palette.ROAD, 0.35))
-	# 斑馬線：橫條（與車流同方向），有點磨損
-	var stripe_y := y0 + 4
-	while stripe_y + 3 <= y1 - 3:
+	# 斑馬線：橫條（與車流同方向），在投影下方的範圍內上下置中
+	var top := y0 + 6
+	var avail := (y1 - 3) - top
+	var stripes := maxi(1, (avail + 3) / 6)
+	var stripe_y := top + (avail - (stripes * 6 - 3)) / 2
+	for _i in range(stripes):
 		draw_rect(Rect2(crosswalk_x.x, stripe_y, crosswalk_x.y - crosswalk_x.x, 3), Palette.ROAD_LINE)
-		for i in range(4):
-			var v := PixelArt.hash2(i, stripe_y, 11)
-			draw_rect(Rect2(crosswalk_x.x + v % (crosswalk_x.y - crosswalk_x.x), stripe_y + (v >> 4) % 3, 2, 1), Palette.ROAD_LIGHT)
 		stripe_y += 6
-	# 人孔蓋
+	# 人孔蓋：外圈暗、蓋子亮、一條溝（光從左上來，溝在下半）
 	var mh := Rect2(manhole_x, mid + 6, 12, 6)
 	PixelArt.ellipse(self, mh, Palette.ROAD_DARK)
-	PixelArt.ellipse(self, mh.grow(-1), Palette.ROAD_LIGHT.lerp(Palette.ROAD, 0.5))
-	draw_rect(Rect2(mh.position.x + 3, mh.position.y + 2, 6, 1), Palette.ROAD_DARK)
-	# 南側路緣（只看得到頂面）
+	PixelArt.ellipse(self, mh.grow(-1), Palette.ROAD_LIGHT)
+	draw_rect(Rect2(mh.position.x + 3, mh.position.y + 3, 6, 1), Palette.ROAD_DARK)
+	# 北側路緣的投影：實色 2px，再用網點淡出（網點要兩列一組才是標示的密度）
+	draw_rect(Rect2(0, y0, w, 2), Palette.ROAD_DARK)
+	PixelArt.halftone(self, Rect2i(0, y0 + 2, w, 2), Palette.ROAD_DARK, PixelArt.DOTS_50)
+	PixelArt.halftone(self, Rect2i(0, y0 + 4, w, 2), Palette.ROAD_DARK, PixelArt.DOTS_25)
+	# 南側：水溝邊兩列淡網點，最下面是路緣的接縫
+	PixelArt.halftone(self, Rect2i(0, y1 - 3, w, 2), Palette.ROAD_DARK, PixelArt.DOTS_25)
 	draw_rect(Rect2(0, y1 - 1, w, 1), Palette.ROAD_DARK)
 
 

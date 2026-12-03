@@ -66,28 +66,23 @@ func _draw() -> void:
 	draw_rect(Rect2(r.position.x, r.position.y, r.size.x, 8), Palette.TEAL_DARK)
 	draw_rect(Rect2(r.position.x, r.position.y + 8, r.size.x, 1), Palette.TEAL_LIGHT)
 	draw_rect(Rect2(r.position.x, r.position.y + 9, r.size.x, 1), Palette.TEAL)
-	# 正面坡：魚鱗瓦（每片底緣圓角），錯縫
+	# 正面坡：魚鱗瓦（每片底緣圓角），錯縫。視覺優化 #5（2026-12-02）：
+	# 拿掉每列上緣的亮線和隨機換色（lerp，色盤外）的瓦片；靠屋脊兩列 25% 亮網點，靠屋簷的暗面就是實色的屋簷。
 	var y := r.position.y + 10
 	var row := 0
 	while y < r.end.y - 4:
 		var h := mini(6, int(r.end.y - 4 - y))
 		draw_rect(Rect2(r.position.x, y, r.size.x, h), Palette.TEAL)
-		draw_rect(Rect2(r.position.x, y, r.size.x, 1), Palette.TEAL_LIGHT)
 		var x := r.position.x + (4 if row % 2 == 1 else 0)
-		var k := 0
 		while x < r.end.x:
-			var v := PixelArt.hash2(k, row, 21)
-			if v < 40:
-				draw_rect(Rect2(x + 1, y + 1, 6, h - 2), Palette.TEAL_LIGHT.lerp(Palette.TEAL, 0.5))
-			elif v > 230:
-				draw_rect(Rect2(x + 1, y + 1, 6, h - 2), Palette.TEAL_DARK.lerp(Palette.TEAL, 0.5))
-			k += 1
 			draw_rect(Rect2(x, y + h - 1, 1, 1), Palette.TEAL_DARK)
 			draw_rect(Rect2(x + 7, y + h - 1, 1, 1), Palette.TEAL_DARK)
 			draw_rect(Rect2(x + 1, y + 1, 1, 1), Palette.TEAL_LIGHT)
 			x += 8
 		y += 6
 		row += 1
+	PixelArt.halftone(self, Rect2i(int(r.position.x), int(r.position.y) + 10, int(r.size.x), 2),
+		Palette.TEAL_LIGHT, PixelArt.DOTS_25, Vector2i(global_position))
 	draw_rect(Rect2(r.position.x, r.position.y + 8, 1, r.size.y - 8), Palette.TEAL_LIGHT)
 	draw_rect(Rect2(r.end.x - 2, r.position.y, 2, r.size.y), Palette.TEAL_DARK)
 	# 天窗與排氣管
