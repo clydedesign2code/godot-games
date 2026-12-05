@@ -11,7 +11,7 @@
 
 | 工作主題／何時讀 | 文件 | 狀態 |
 | --- | --- | --- |
-| 建立新 Godot 遊戲／原型、加入玩法設定與存讀檔 | [新遊戲範本（內建選單）](templates/game-with-menu/project.godot) · [建立與擴充說明](GAME_MENU.md) · [共用元件](addons/game_menu/) | 所有遊戲與獨立原型，2026-12-05 |
+| 建立新 Godot 遊戲／原型、設定鍵盤與手把按鈕、加入玩法設定與存讀檔 | [新遊戲範本（內建選單）](templates/game-with-menu/project.godot) · [建立與擴充說明](GAME_MENU.md) · [共用元件](addons/game_menu/) | 所有遊戲與獨立原型，2026-12-05 |
 | 3D 素材、Blender、圖生 3D、授權、角色骨架與動畫 | [3D 工具鏈](3d-asset-toolchain.md) | 現行工具選擇規則，依各專案實測 |
 | 技能、實作前檢查、工作交接 | `.agents/rules/core_directives.md` 與 `.agents/skills/` | 現行共用規則 |
 | 各 AI 的入口檔（誰會自動讀什麼） | Claude Code：`CLAUDE.md`；Codex：`AGENTS.md`；Gemini：`GEMINI.md`（Antigravity 也讀 `AGENTS.md` 與 `.agents/rules/`，但每個規則檔只自動載入前 12,000 字，所以 `GEMINI.md` 要它自己完整讀長檔）。根目錄及 Tobi、Driflow、Pixel Adventure 各有一份 | 2026-12-03 新增 |
