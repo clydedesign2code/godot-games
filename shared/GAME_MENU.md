@@ -6,9 +6,17 @@
 
 從第一個交付試玩的版本起，玩家在遊戲中就能叫出系統選單。這也適用於直接開一個房間的獨立原型。既有遊戲下次交付試玩時沿用原有選單，補齊適用項目。桌面版預設用 Esc 開啟；已有操作慣例或按鍵衝突時，提供清楚可見或可查的入口。支援手把或觸控的平台，也要能用該裝置完成選單操作。
 
-## 新 Godot 專案直接套用
+## 用範本開新遊戲或獨立原型
 
-1. 將 [game_menu 資料夾](addons/game_menu/) 完整複製到新專案的 `res://addons/game_menu/`。適用 Godot 4.6，已在 4.6.2 測試。
+在 Godot 4.6 的「專案管理員」中，右鍵點 **新遊戲範本（內建選單）**，選 **複製（Duplicate）**。輸入新遊戲名稱與存放位置，開啟新專案後按 **F5** 執行，就能按 **Esc** 開關選單。用不同的專案名稱，各遊戲的音量與按鍵設定也會分開保存。
+
+新電腦第一次使用時，在「專案管理員 → 匯入」選取[範本的 project.godot](templates/game-with-menu/project.godot)，之後即可從清單複製。Godot 原生「新增」會建立空白專案。範本使用 Compatibility，內含可替換的主場景與已設為自動載入的選單，可作為 2D 或 3D 專案的起點。
+
+自動建立專案時，從 `shared/templates/game-with-menu/` 建立完整副本，放到新的專案目錄，並在副本的 `project.godot` 設定獨立的 `application/config/name`。維護者更新共用選單時，同步更新範本的 `addons/game_menu/`，再從一份新副本測試 Esc。
+
+## 在既有 Godot 專案加入選單
+
+1. 將 [game_menu 資料夾](addons/game_menu/) 完整複製到該專案的 `res://addons/game_menu/`。適用 Godot 4.6，已在 4.6.2 測試。
 2. 在「專案設定 → 全域 → 自動載入」加入 `res://addons/game_menu/game_menu.tscn`，命名為 `GameMenu`。單場原型也可直接把這個場景拖進主場景。每次遊戲保留一個選單實例即可。
 3. 啟動後按 **Esc** 或手把 **Start**。預設提供繼續、聲音、改鍵、重試與離開。選單會從專案的 Input Map 讀自訂動作；在選單節點的 `action_labels` 可填玩家看得懂的動作名稱。總音量、靜音與綁定會寫入該遊戲的 `user://game_menu.cfg`。需要試聽時，在 `preview_sound` 指定音檔。
 
