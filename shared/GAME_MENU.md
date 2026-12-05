@@ -6,6 +6,30 @@
 
 從第一個交付試玩的版本起，玩家在遊戲中就能叫出系統選單。這也適用於直接開一個房間的獨立原型。既有遊戲下次交付試玩時沿用原有選單，補齊適用項目。桌面版預設用 Esc 開啟；已有操作慣例或按鍵衝突時，提供清楚可見或可查的入口。支援手把或觸控的平台，也要能用該裝置完成選單操作。
 
+## 新 Godot 專案直接套用
+
+1. 將 [game_menu 資料夾](addons/game_menu/) 完整複製到新專案的 `res://addons/game_menu/`。適用 Godot 4.6，已在 4.6.2 測試。
+2. 在「專案設定 → 全域 → 自動載入」加入 `res://addons/game_menu/game_menu.tscn`，命名為 `GameMenu`。單場原型也可直接把這個場景拖進主場景。每次遊戲保留一個選單實例即可。
+3. 啟動後按 **Esc** 或手把 **Start**。預設提供繼續、聲音、改鍵、重試與離開。選單會從專案的 Input Map 讀自訂動作；在選單節點的 `action_labels` 可填玩家看得懂的動作名稱。總音量、靜音與綁定會寫入該遊戲的 `user://game_menu.cfg`。需要試聽時，在 `preview_sound` 指定音檔。
+
+**遊戲專屬設定**放在遊戲專案內。建立一個遊戲自己的選單腳本，繼承共用腳本，掛到遊戲自己的 CanvasLayer 場景，圖層設為 100，再用該場景作為上面的入口。以下範例將遊戲已有的設定面板加到側欄，每次開頁都建立一份目前狀態的介面。遊戲設定面板負責套用與保存自己的欄位。
+
+```gdscript
+extends "res://addons/game_menu/game_menu.gd"
+
+const CameraSettings = preload("res://ui/camera_settings.tscn")
+
+func _configure_menu() -> void:
+    add_settings_page("鏡頭", _build_camera_page)
+
+func _build_camera_page(body: VBoxContainer) -> void:
+    body.add_child(CameraSettings.instantiate())
+```
+
+**有存檔的遊戲**可在同一個 `_configure_menu()` 呼叫 `add_progress_actions(SaveGame.save_now, SaveGame.load_last)`。`SaveGame` 代表該遊戲自己的存檔服務，兩個方法各自回傳成功或失敗。共用頁會顯示儲存結果，讀取前讓玩家確認，讀取成功後繼續遊戲。只接一項時另一項傳入 `Callable()`。自動存檔、存檔槽、最近位置與時段由各遊戲決定。若遊戲必須先存檔才能離開，可在自己的選單覆寫 `_quit()`，處理成功與失敗。
+
+**其他接點**可用 `add_menu_action("返回標題", 回呼, "返回標題畫面？")` 加入需確認的操作；連接 `opened` 與 `resumed` 可在暫停時停止蓄力或長按動作。跨場景使用的自動載入選單應向同樣跨場景的服務註冊回呼。遊戲執行時才建立的輸入動作，或已有設定檔格式的遊戲，可在自己的選單接入既有設定模型。更新共用版時只需同步 `addons/game_menu/`。
+
 ## 基本項目
 
 | 分類 | 試玩時可以做什麼 | 依遊戲調整 |
