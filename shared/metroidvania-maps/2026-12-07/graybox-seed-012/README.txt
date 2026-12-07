@@ -1,5 +1,6 @@
 Open this folder in Godot 4 (double-click project.godot). The game starts by itself once the editor
-has loaded; press F5 to restart it. To stop the auto start, delete addons/graybox_autoplay.
+has loaded, and its game window is maximized; press F5 to restart it. To stop the auto start,
+delete addons/graybox_autoplay.
 Arrows or WASD move, Space jumps, Up/Down climb ladders, Down + Space drops through a thin plank
 (ordinary floor never lets you through),
 M shows the whole map, R returns to the start, H shows hidden walls.
