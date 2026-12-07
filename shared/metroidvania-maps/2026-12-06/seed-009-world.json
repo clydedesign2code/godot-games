@@ -1,0 +1,908 @@
+{
+ "seed": 9,
+ "screen": {
+  "width_px": 1280,
+  "height_px": 720
+ },
+ "start": "intro2",
+ "regions": [
+  {
+   "id": "C",
+   "name": "Center",
+   "feel": "horizontal",
+   "intro_from": "s",
+   "color": [
+    150,
+    150,
+    165
+   ],
+   "name_zh": "中央（橫向）"
+  },
+  {
+   "id": "A",
+   "name": "Wetland (wide, low)",
+   "direction": "w",
+   "feel": "horizontal",
+   "spaces": 4,
+   "color": [
+    92,
+    150,
+    96
+   ],
+   "name_zh": "濕地（寬而低）"
+  },
+  {
+   "id": "B",
+   "name": "Valley (tall)",
+   "direction": "ne",
+   "feel": "vertical",
+   "spaces": 4,
+   "color": [
+    196,
+    160,
+    80
+   ],
+   "name_zh": "山谷（高而窄）"
+  },
+  {
+   "id": "D",
+   "name": "Ruins (mixed)",
+   "direction": "nw",
+   "feel": "mixed",
+   "spaces": 4,
+   "color": [
+    170,
+    100,
+    150
+   ],
+   "name_zh": "廢墟（混合）"
+  },
+  {
+   "id": "E",
+   "name": "Caves (open)",
+   "direction": "se",
+   "feel": "open",
+   "spaces": 4,
+   "color": [
+    80,
+    140,
+    190
+   ],
+   "name_zh": "洞窟（開闊）"
+  }
+ ],
+ "spaces": [
+  {
+   "id": "hub",
+   "region": "C",
+   "shape": "2x1",
+   "cells": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0
+    ]
+   ],
+   "role": "hub"
+  },
+  {
+   "id": "intro1",
+   "region": "C",
+   "shape": "2x1",
+   "cells": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "role": "teach"
+  },
+  {
+   "id": "intro2",
+   "region": "C",
+   "shape": "1x1",
+   "cells": [
+    [
+     1,
+     2
+    ]
+   ],
+   "role": "start"
+  },
+  {
+   "id": "A1",
+   "region": "A",
+   "shape": "2x1",
+   "cells": [
+    [
+     -2,
+     0
+    ],
+    [
+     -1,
+     0
+    ]
+   ],
+   "role": "teach"
+  },
+  {
+   "id": "A2",
+   "region": "A",
+   "shape": "1x1",
+   "cells": [
+    [
+     -3,
+     0
+    ]
+   ],
+   "role": "junction"
+  },
+  {
+   "id": "A3",
+   "region": "A",
+   "shape": "1x1",
+   "cells": [
+    [
+     -4,
+     0
+    ]
+   ],
+   "role": "landmark"
+  },
+  {
+   "id": "A4",
+   "region": "A",
+   "shape": "1x1",
+   "cells": [
+    [
+     -3,
+     1
+    ]
+   ],
+   "role": "discovery"
+  },
+  {
+   "id": "B1",
+   "region": "B",
+   "shape": "1x2",
+   "cells": [
+    [
+     2,
+     -1
+    ],
+    [
+     2,
+     0
+    ]
+   ],
+   "role": "teach"
+  },
+  {
+   "id": "B2",
+   "region": "B",
+   "shape": "1x1",
+   "cells": [
+    [
+     3,
+     -1
+    ]
+   ],
+   "role": "junction"
+  },
+  {
+   "id": "B3",
+   "region": "B",
+   "shape": "1x1",
+   "cells": [
+    [
+     3,
+     0
+    ]
+   ],
+   "role": "landmark"
+  },
+  {
+   "id": "B4",
+   "region": "B",
+   "shape": "1x1",
+   "cells": [
+    [
+     4,
+     -1
+    ]
+   ],
+   "role": "discovery"
+  },
+  {
+   "id": "D1",
+   "region": "D",
+   "shape": "2x1",
+   "cells": [
+    [
+     0,
+     -1
+    ],
+    [
+     1,
+     -1
+    ]
+   ],
+   "role": "teach"
+  },
+  {
+   "id": "D2",
+   "region": "D",
+   "shape": "1x1",
+   "cells": [
+    [
+     -1,
+     -1
+    ]
+   ],
+   "role": "junction"
+  },
+  {
+   "id": "D3",
+   "region": "D",
+   "shape": "1x1",
+   "cells": [
+    [
+     -2,
+     -1
+    ]
+   ],
+   "role": "landmark"
+  },
+  {
+   "id": "D4",
+   "region": "D",
+   "shape": "1x1",
+   "cells": [
+    [
+     -1,
+     -2
+    ]
+   ],
+   "role": "discovery"
+  },
+  {
+   "id": "E1",
+   "region": "E",
+   "shape": "1x2",
+   "cells": [
+    [
+     2,
+     1
+    ],
+    [
+     2,
+     2
+    ]
+   ],
+   "role": "teach"
+  },
+  {
+   "id": "E2",
+   "region": "E",
+   "shape": "1x1",
+   "cells": [
+    [
+     2,
+     3
+    ]
+   ],
+   "role": "junction"
+  },
+  {
+   "id": "E3",
+   "region": "E",
+   "shape": "1x1",
+   "cells": [
+    [
+     1,
+     3
+    ]
+   ],
+   "role": "landmark"
+  },
+  {
+   "id": "E4",
+   "region": "E",
+   "shape": "1x1",
+   "cells": [
+    [
+     2,
+     4
+    ]
+   ],
+   "role": "discovery"
+  }
+ ],
+ "screens": [
+  {
+   "id": "hub-1",
+   "space": "hub",
+   "region": "C",
+   "grid": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "hub-2",
+   "space": "hub",
+   "region": "C",
+   "grid": [
+    1,
+    0
+   ]
+  },
+  {
+   "id": "intro1-1",
+   "space": "intro1",
+   "region": "C",
+   "grid": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "intro1-2",
+   "space": "intro1",
+   "region": "C",
+   "grid": [
+    1,
+    1
+   ]
+  },
+  {
+   "id": "intro2-1",
+   "space": "intro2",
+   "region": "C",
+   "grid": [
+    1,
+    2
+   ]
+  },
+  {
+   "id": "A1-1",
+   "space": "A1",
+   "region": "A",
+   "grid": [
+    -2,
+    0
+   ]
+  },
+  {
+   "id": "A1-2",
+   "space": "A1",
+   "region": "A",
+   "grid": [
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "A2-1",
+   "space": "A2",
+   "region": "A",
+   "grid": [
+    -3,
+    0
+   ]
+  },
+  {
+   "id": "A3-1",
+   "space": "A3",
+   "region": "A",
+   "grid": [
+    -4,
+    0
+   ]
+  },
+  {
+   "id": "A4-1",
+   "space": "A4",
+   "region": "A",
+   "grid": [
+    -3,
+    1
+   ]
+  },
+  {
+   "id": "B1-1",
+   "space": "B1",
+   "region": "B",
+   "grid": [
+    2,
+    -1
+   ]
+  },
+  {
+   "id": "B1-2",
+   "space": "B1",
+   "region": "B",
+   "grid": [
+    2,
+    0
+   ]
+  },
+  {
+   "id": "B2-1",
+   "space": "B2",
+   "region": "B",
+   "grid": [
+    3,
+    -1
+   ]
+  },
+  {
+   "id": "B3-1",
+   "space": "B3",
+   "region": "B",
+   "grid": [
+    3,
+    0
+   ]
+  },
+  {
+   "id": "B4-1",
+   "space": "B4",
+   "region": "B",
+   "grid": [
+    4,
+    -1
+   ]
+  },
+  {
+   "id": "D1-1",
+   "space": "D1",
+   "region": "D",
+   "grid": [
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "D1-2",
+   "space": "D1",
+   "region": "D",
+   "grid": [
+    1,
+    -1
+   ]
+  },
+  {
+   "id": "D2-1",
+   "space": "D2",
+   "region": "D",
+   "grid": [
+    -1,
+    -1
+   ]
+  },
+  {
+   "id": "D3-1",
+   "space": "D3",
+   "region": "D",
+   "grid": [
+    -2,
+    -1
+   ]
+  },
+  {
+   "id": "D4-1",
+   "space": "D4",
+   "region": "D",
+   "grid": [
+    -1,
+    -2
+   ]
+  },
+  {
+   "id": "E1-1",
+   "space": "E1",
+   "region": "E",
+   "grid": [
+    2,
+    1
+   ]
+  },
+  {
+   "id": "E1-2",
+   "space": "E1",
+   "region": "E",
+   "grid": [
+    2,
+    2
+   ]
+  },
+  {
+   "id": "E2-1",
+   "space": "E2",
+   "region": "E",
+   "grid": [
+    2,
+    3
+   ]
+  },
+  {
+   "id": "E3-1",
+   "space": "E3",
+   "region": "E",
+   "grid": [
+    1,
+    3
+   ]
+  },
+  {
+   "id": "E4-1",
+   "space": "E4",
+   "region": "E",
+   "grid": [
+    2,
+    4
+   ]
+  }
+ ],
+ "doors": [
+  {
+   "a": "hub",
+   "b": "intro1",
+   "cell_a": [
+    1,
+    0
+   ],
+   "cell_b": [
+    1,
+    1
+   ],
+   "side": "s",
+   "kind": "main"
+  },
+  {
+   "a": "intro1",
+   "b": "intro2",
+   "cell_a": [
+    1,
+    1
+   ],
+   "cell_b": [
+    1,
+    2
+   ],
+   "side": "s",
+   "kind": "main"
+  },
+  {
+   "a": "hub",
+   "b": "A1",
+   "cell_a": [
+    0,
+    0
+   ],
+   "cell_b": [
+    -1,
+    0
+   ],
+   "side": "w",
+   "kind": "main"
+  },
+  {
+   "a": "A1",
+   "b": "A2",
+   "cell_a": [
+    -2,
+    0
+   ],
+   "cell_b": [
+    -3,
+    0
+   ],
+   "side": "w",
+   "kind": "main"
+  },
+  {
+   "a": "A2",
+   "b": "A3",
+   "cell_a": [
+    -3,
+    0
+   ],
+   "cell_b": [
+    -4,
+    0
+   ],
+   "side": "w",
+   "kind": "main"
+  },
+  {
+   "a": "A2",
+   "b": "A4",
+   "cell_a": [
+    -3,
+    0
+   ],
+   "cell_b": [
+    -3,
+    1
+   ],
+   "side": "s",
+   "kind": "branch"
+  },
+  {
+   "a": "hub",
+   "b": "B1",
+   "cell_a": [
+    1,
+    0
+   ],
+   "cell_b": [
+    2,
+    0
+   ],
+   "side": "e",
+   "kind": "main"
+  },
+  {
+   "a": "B1",
+   "b": "B2",
+   "cell_a": [
+    2,
+    -1
+   ],
+   "cell_b": [
+    3,
+    -1
+   ],
+   "side": "e",
+   "kind": "main"
+  },
+  {
+   "a": "B2",
+   "b": "B3",
+   "cell_a": [
+    3,
+    -1
+   ],
+   "cell_b": [
+    3,
+    0
+   ],
+   "side": "s",
+   "kind": "main"
+  },
+  {
+   "a": "B2",
+   "b": "B4",
+   "cell_a": [
+    3,
+    -1
+   ],
+   "cell_b": [
+    4,
+    -1
+   ],
+   "side": "e",
+   "kind": "branch"
+  },
+  {
+   "a": "hub",
+   "b": "D1",
+   "cell_a": [
+    1,
+    0
+   ],
+   "cell_b": [
+    1,
+    -1
+   ],
+   "side": "n",
+   "kind": "main"
+  },
+  {
+   "a": "D1",
+   "b": "D2",
+   "cell_a": [
+    0,
+    -1
+   ],
+   "cell_b": [
+    -1,
+    -1
+   ],
+   "side": "w",
+   "kind": "main"
+  },
+  {
+   "a": "D2",
+   "b": "D3",
+   "cell_a": [
+    -1,
+    -1
+   ],
+   "cell_b": [
+    -2,
+    -1
+   ],
+   "side": "w",
+   "kind": "main"
+  },
+  {
+   "a": "D2",
+   "b": "D4",
+   "cell_a": [
+    -1,
+    -1
+   ],
+   "cell_b": [
+    -1,
+    -2
+   ],
+   "side": "n",
+   "kind": "branch"
+  },
+  {
+   "a": "intro1",
+   "b": "E1",
+   "cell_a": [
+    1,
+    1
+   ],
+   "cell_b": [
+    2,
+    1
+   ],
+   "side": "e",
+   "kind": "main"
+  },
+  {
+   "a": "E1",
+   "b": "E2",
+   "cell_a": [
+    2,
+    2
+   ],
+   "cell_b": [
+    2,
+    3
+   ],
+   "side": "s",
+   "kind": "main"
+  },
+  {
+   "a": "E2",
+   "b": "E3",
+   "cell_a": [
+    2,
+    3
+   ],
+   "cell_b": [
+    1,
+    3
+   ],
+   "side": "w",
+   "kind": "main"
+  },
+  {
+   "a": "E2",
+   "b": "E4",
+   "cell_a": [
+    2,
+    3
+   ],
+   "cell_b": [
+    2,
+    4
+   ],
+   "side": "s",
+   "kind": "branch"
+  },
+  {
+   "a": "A1",
+   "b": "D3",
+   "cell_a": [
+    -2,
+    0
+   ],
+   "cell_b": [
+    -2,
+    -1
+   ],
+   "side": "n",
+   "kind": "shortcut"
+  },
+  {
+   "a": "B1",
+   "b": "E1",
+   "cell_a": [
+    2,
+    0
+   ],
+   "cell_b": [
+    2,
+    1
+   ],
+   "side": "s",
+   "kind": "shortcut"
+  },
+  {
+   "a": "B1",
+   "b": "B3",
+   "cell_a": [
+    2,
+    0
+   ],
+   "cell_b": [
+    3,
+    0
+   ],
+   "side": "e",
+   "kind": "loop"
+  }
+ ],
+ "main_chains": {
+  "A": [
+   "A1",
+   "A2",
+   "A3"
+  ],
+  "B": [
+   "B1",
+   "B2",
+   "B3"
+  ],
+  "D": [
+   "D1",
+   "D2",
+   "D3"
+  ],
+  "E": [
+   "E1",
+   "E2",
+   "E3"
+  ]
+ },
+ "reserved_gates": [
+  {
+   "between": [
+    "A2",
+    "A3"
+   ],
+   "why": "door before the region landmark",
+   "status": "reserved, not a lock"
+  },
+  {
+   "between": [
+    "B2",
+    "B3"
+   ],
+   "why": "door before the region landmark",
+   "status": "reserved, not a lock"
+  },
+  {
+   "between": [
+    "D2",
+    "D3"
+   ],
+   "why": "door before the region landmark",
+   "status": "reserved, not a lock"
+  },
+  {
+   "between": [
+    "E2",
+    "E3"
+   ],
+   "why": "door before the region landmark",
+   "status": "reserved, not a lock"
+  }
+ ],
+ "locks": false
+}
