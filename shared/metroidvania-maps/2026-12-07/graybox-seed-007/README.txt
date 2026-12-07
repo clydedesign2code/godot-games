@@ -1,4 +1,5 @@
-Open this folder in Godot 4 (project.godot) and press Play (F5).
+Open this folder in Godot 4 (double-click project.godot). The game starts by itself once the editor
+has loaded; press F5 to restart it. To stop the auto start, delete addons/graybox_autoplay.
 Arrows or WASD move, Space jumps, Up/Down climb ladders, Down drops through thin platforms,
 M shows the whole map, R returns to the start, H shows hidden walls.
 Yellow = ladder, blue = lift (carries you up), orange = fixed plank standing in for a moving platform,
