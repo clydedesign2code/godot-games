@@ -2,6 +2,8 @@ extends Node2D
 ## Builds a walkable graybox from terrain.json (metroidvania-map-design skill). Generated file.
 
 const TERRAIN_PATH := "res://terrain.json"
+const SAVE_PATH := "user://graybox_save.json"
+static var pending_load := {}   # a save being loaded: applied after the scene reloads
 const C_SOLID := Color(0.16, 0.15, 0.2)
 const C_EDGE := Color(0.27, 0.25, 0.32)
 const C_PLAT := Color(0.97, 0.97, 0.97)
@@ -40,6 +42,9 @@ var crossings: Array = []    # horizontal methods from terrain.json
 var movers: Array = []       # moving platforms and sinking planks
 var clock := 0.0
 var secrets: Array = []      # secret rooms: drawn as wall until the player steps into the hidden wall
+var vstyle := {}             # Vector2i -> [method id, top row, bottom row]: how each vertical method is drawn
+var vlabels: Array = []      # [position, name] written beside each vertical method
+var label_font: SystemFont
 
 
 func _ready() -> void:
@@ -60,24 +65,87 @@ func _ready() -> void:
 			start = p
 		elif m["type"] == "reward":
 			rewards.append(p)
-	_keys()
+	fit_window()
 	_build_static()
 	_build_gates()
 	_build_skin()
 	_build_secrets()
 	_build_movers()
+	_build_vertical_looks()
 	_spawn_player()
 	_build_hud()
+	if not pending_load.is_empty():
+		_apply_save(pending_load)
+		pending_load = {}
 	if "--selftest" in OS.get_cmdline_user_args():
 		_selftest()
 
 
-func _keys() -> void:
-	var extra := {"ui_left": KEY_A, "ui_right": KEY_D, "ui_up": KEY_W, "ui_down": KEY_S}
-	for action in extra:
-		var ev := InputEventKey.new()
-		ev.physical_keycode = extra[action]
-		InputMap.action_add_event(action, ev)
+func fit_window(k := 0.0) -> void:
+	## Opens big: the largest quarter step of the design size that fits 85% of the screen (or the given scale).
+	## Inside the editor's Game view the editor sizes the game, so nothing to do there.
+	if Engine.has_method("is_embedded_in_editor") and Engine.call("is_embedded_in_editor"):
+		return
+	if DisplayServer.get_name() == "headless":
+		return
+	var win := get_window()
+	if win.mode != Window.MODE_WINDOWED:
+		return
+	var design := Vector2(screen * T)
+	var usable := Vector2(DisplayServer.screen_get_usable_rect(win.current_screen).size)
+	if k <= 0.0:
+		k = maxf(1.0, floorf(minf(usable.x * 0.85 / design.x, usable.y * 0.85 / design.y) * 4.0) / 4.0)
+	win.size = Vector2i(design * k)
+	win.move_to_center()
+
+
+func save_progress() -> bool:
+	## Called by the game menu (儲存進度): position, opened shortcuts, rewards and found secrets.
+	var found := []
+	for sc in secrets:
+		found.append(sc["found"])
+	var taken := []
+	for r in got:
+		taken.append([r.x, r.y])
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify({"player": [player.global_position.x, player.global_position.y],
+			"gates": gate_open, "rewards": taken, "secrets": found}))
+	return true
+
+
+func load_progress() -> bool:
+	## Called by the game menu (讀取進度): reload the scene, then apply the save.
+	if not FileAccess.file_exists(SAVE_PATH):
+		return false
+	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if typeof(data) != TYPE_DICTIONARY:
+		return false
+	pending_load = data
+	get_tree().reload_current_scene.call_deferred()
+	return true
+
+
+func _apply_save(data: Dictionary) -> void:
+	var opened: Array = data.get("gates", [])
+	for i in min(opened.size(), gates.size()):
+		if opened[i]:
+			open_gate(i)
+	for r in data.get("rewards", []):
+		got[Vector2i(int(r[0]), int(r[1]))] = true
+	var found: Array = data.get("secrets", [])
+	for i in min(found.size(), secrets.size()):
+		if found[i]:
+			secrets[i]["found"] = true
+			if secrets[i]["sprite"]:
+				secrets[i]["sprite"].visible = true
+	var pos: Array = data.get("player", [])
+	if pos.size() == 2:
+		player.global_position = Vector2(float(pos[0]), float(pos[1]))
+		player.velocity = Vector2.ZERO
+	overlay.queue_redraw()
+	_update_hud()
 
 
 func tile(x: int, y: int) -> String:
@@ -227,7 +295,7 @@ func _update_hud() -> void:
 	for o in gate_open:
 		if o:
 			opened += 1
-	hud.text = "Arrows/WASD move  Space jump  Down+Space drop through a plank  Up/Down climb  M map  R restart  H show secrets\nrewards %d/%d   shortcuts open %d/%d" % [got.size(), rewards.size(), opened, gates.size()]
+	hud.text = "Arrows/WASD move  Space jump  Down+Space drop through a plank  Up/Down climb  M map  R back to start  H show secrets  Esc menu\nrewards %d/%d   shortcuts open %d/%d" % [got.size(), rewards.size(), opened, gates.size()]
 
 
 func _process(_delta: float) -> void:
@@ -250,14 +318,13 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_M:
-			whole_map = not whole_map
-		elif event.physical_keycode == KEY_R:
-			respawn()
-		elif event.physical_keycode == KEY_H:
-			show_secrets = not show_secrets
-			overlay.queue_redraw()
+	if event.is_action_pressed("map"):
+		whole_map = not whole_map
+	elif event.is_action_pressed("back_to_start"):
+		respawn()
+	elif event.is_action_pressed("show_secrets"):
+		show_secrets = not show_secrets
+		overlay.queue_redraw()
 
 
 func _draw() -> void:
@@ -395,6 +462,81 @@ func _physics_process(delta: float) -> void:
 			body.position.y = mv["y0"] + mv["sink"]
 
 
+func _build_vertical_looks() -> void:
+	## mechanisms.json (written by export_godot.py) names each vertical method, so each kind gets its own look.
+	label_font = SystemFont.new()
+	label_font.font_names = PackedStringArray(["PingFang TC", "Noto Sans CJK TC", "WenQuanYi Zen Hei", "sans-serif"])
+	var path := "res://mechanisms.json"
+	if not FileAccess.file_exists(path):
+		return
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	for m in data.get("vertical", []):
+		var c := int(m["column"])
+		var top := int(m["top_row"])
+		var bottom := int(m["bottom_row"])
+		for y in range(top, bottom + 1):
+			vstyle[Vector2i(c, y)] = [String(m["id"]), top, bottom]
+		if String(m["label"]) != "":
+			vlabels.append([Vector2((c + 1) * T + 4, (bottom + 1) * T - 8), String(m["label"])])
+
+
+const LOOK := {
+	# id: [family, colour]. Families: ladder, vine, ride (a platform on a rope or cable), stream (air or water
+	# pushing up), launch (a pad or a carrier at the bottom). Unknown ids fall back to the plain lift drawing.
+	"E01": ["ladder", Color(1.0, 0.8, 0.24)], "E02": ["ladder", Color(1.0, 0.8, 0.24)], "E03": ["vine", Color(0.36, 0.78, 0.3)],
+	"A01": ["ride", Color(0.75, 0.78, 0.84)], "B01": ["ride", Color(0.72, 0.5, 0.3)],
+	"B06": ["ride", Color(0.66, 0.44, 0.26)], "B07": ["ride", Color(0.45, 0.82, 0.35)],
+	"B05": ["stream", Color(0.25, 0.55, 0.95)], "D01": ["stream", Color(0.85, 0.95, 1.0)],
+	"D02": ["stream", Color(1.0, 0.6, 0.25)], "D05": ["stream", Color(0.3, 0.65, 1.0)],
+	"D06": ["stream", Color(0.45, 0.8, 1.0)], "C02": ["launch", Color(1.0, 0.45, 0.7)],
+	"G02": ["launch", Color(0.72, 0.55, 1.0)],
+}
+
+
+func _draw_method_tile(x: int, y: int, ch: String) -> void:
+	var v: Array = vstyle[Vector2i(x, y)]
+	var look: Array = LOOK.get(v[0], ["stream", C_LIFT])
+	var fam: String = look[0]
+	var col: Color = look[1]
+	var cx := (x + 0.5) * T
+	var y0 := float(y * T)
+	if y == int(v[1]):
+		# the top tile is the standing row: only a cap level with the floor beside it
+		overlay.draw_rect(Rect2(x * T + 2, y0 + T - 8, T - 4, 8), col)
+		overlay.draw_rect(Rect2(x * T + 2, y0 + T - 8, T - 4, 8), Color(0, 0, 0, 0.5), false, 1.5)
+		return
+	var base: bool = y == int(v[2])
+	match fam:
+		"ladder":
+			overlay.draw_rect(Rect2(x * T + 8, y0, T - 16, T), col)
+			overlay.draw_line(Vector2(x * T + 8, y0 + T / 2.0), Vector2(x * T + T - 8, y0 + T / 2.0), C_SOLID, 3)
+		"vine":
+			var k := 1.0 if y % 2 == 0 else -1.0
+			overlay.draw_polyline(PackedVector2Array([Vector2(cx - 5 * k, y0), Vector2(cx + 5 * k, y0 + T / 2.0), Vector2(cx - 5 * k, y0 + T)]), col.darkened(0.2), 5)
+			overlay.draw_circle(Vector2(cx + 9 * k, y0 + T / 2.0), 6, col)
+		"ride":
+			overlay.draw_line(Vector2(cx, y0), Vector2(cx, y0 + T), col.darkened(0.35), 3)
+			if base:
+				overlay.draw_rect(Rect2(x * T - 6, y0 + T - 12, T + 12, 10), col)
+				overlay.draw_rect(Rect2(x * T - 6, y0 + T - 12, T + 12, 10), Color(0, 0, 0, 0.6), false, 2)
+		"stream":
+			overlay.draw_rect(Rect2(x * T + 4, y0, T - 8, T), Color(col, 0.35))
+			for i in 2:
+				var sx := x * T + 11 + i * 16
+				overlay.draw_line(Vector2(sx, y0 + 30 - i * 12), Vector2(sx, y0 + 16 - i * 12), Color(col, 0.9), 2)
+			if v[0] == "D06" or v[0] == "B05":
+				overlay.draw_arc(Vector2(cx + 6, y0 + 12), 4, 0, TAU, 12, Color(1, 1, 1, 0.8), 1.5)
+				overlay.draw_arc(Vector2(cx - 7, y0 + 28), 3, 0, TAU, 12, Color(1, 1, 1, 0.8), 1.5)
+			if base:
+				overlay.draw_rect(Rect2(x * T + 2, y0 + T - 8, T - 4, 8), col.darkened(0.4))
+		"launch":
+			for i in 3:
+				overlay.draw_circle(Vector2(cx, y0 + 6 + i * 14), 2.5, Color(col, 0.7))
+			if base:
+				overlay.draw_colored_polygon(PackedVector2Array([Vector2(x * T - 2, y0 + T), Vector2(x * T + 4, y0 + T - 14),
+						Vector2(x * T + T - 4, y0 + T - 14), Vector2(x * T + T + 2, y0 + T)]), col)
+
+
 func hidden_reward(r: Vector2i) -> bool:
 	for sc in secrets:
 		if not sc["found"] and sc["tiles"].has(r):
@@ -450,12 +592,19 @@ func _draw_overlay() -> void:
 					overlay.draw_rect(Rect2(x0 * T, y * T, n * T, 10), Color(0.12, 0.08, 0.05), false, 2)
 					for k in range(n + 1):
 						overlay.draw_line(Vector2((x0 + k) * T, y * T + 10), Vector2((x0 + k) * T, y * T + 22), Color(0.12, 0.08, 0.05), 3)
+				"H", "^" when vstyle.has(Vector2i(x0, y)):
+					_draw_method_tile(x0, y, ch)
+				"H" when tile(x0, y - 1) != "H":
+					# the top tile is the standing row: only a cap level with the floor, nothing sticks up
+					overlay.draw_rect(Rect2(x0 * T + 4, (y + 1) * T - 8, n * T - 8, 8), C_LADDER)
 				"H":
 					overlay.draw_rect(Rect2(x0 * T + 8, y * T, n * T - 16, T), C_LADDER)
 					overlay.draw_line(Vector2(x0 * T + 8, y * T + T / 2.0), Vector2(x * T - 8, y * T + T / 2.0), C_SOLID, 3)
 				"h":
-					# a ladder pulled up: only its lowest rungs hang below the top, until it is kicked down
-					if tile(x0, y - 1) != "h" or tile(x0, y - 2) != "h":
+					# a ladder pulled up: a cap at floor level and its lowest rungs hanging just below, until kicked down
+					if tile(x0, y - 1) != "h":
+						overlay.draw_rect(Rect2(x0 * T + 4, (y + 1) * T - 8, n * T - 8, 8), C_LADDER)
+					elif tile(x0, y - 2) != "h" or tile(x0, y - 3) != "h":
 						overlay.draw_rect(Rect2(x0 * T + 8, y * T, n * T - 16, T), C_LADDER)
 						overlay.draw_line(Vector2(x0 * T + 8, y * T + T / 2.0), Vector2(x * T - 8, y * T + T / 2.0), C_SOLID, 3)
 				"^" when tile(x0, y - 1) != "^":
@@ -501,6 +650,9 @@ func _draw_overlay() -> void:
 		if not sc["found"] and not sc["sprite"]:
 			for c in sc["tiles"]:
 				overlay.draw_rect(Rect2(c.x * T, c.y * T, T, T), C_SOLID)
+	for lb in vlabels:
+		overlay.draw_string_outline(label_font, lb[0], lb[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(0, 0, 0, 0.85))
+		overlay.draw_string(label_font, lb[0], lb[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.95))
 	for r in rewards:
 		if not got.has(r) and not hidden_reward(r):
 			overlay.draw_circle(Vector2((r.x + 0.5) * T, (r.y + 0.5) * T), 12, C_REWARD)
@@ -518,21 +670,27 @@ func _selftest() -> void:
 		await get_tree().physics_frame
 	var settled := player.global_position
 	var floor_ok := player.is_on_floor()
-	Input.action_press("ui_right")
+	Input.action_press("move_right")
 	for i in 30:
 		await get_tree().physics_frame
-	Input.action_release("ui_right")
-	Input.action_press("ui_left")
+	Input.action_release("move_right")
+	Input.action_press("move_left")
 	for i in 60:
 		await get_tree().physics_frame
-	Input.action_release("ui_left")
+	Input.action_release("move_left")
 	var moved := player.global_position
-	Input.action_press("ui_accept")
+	Input.action_press("jump")
 	var top := moved.y
 	for i in 40:
 		await get_tree().physics_frame
 		top = min(top, player.global_position.y)
-	Input.action_release("ui_accept")
+	Input.action_release("jump")
+	var before := player.global_position
+	var saved := save_progress()
+	respawn()
+	_apply_save(JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH)))
+	var save_ok := saved and player.global_position.distance_to(before) < 1.0
+	var menu_ok := get_node_or_null("/root/GameMenu") != null
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shot="):
 			var base := arg.substr(7)
@@ -552,5 +710,5 @@ func _selftest() -> void:
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png(base + "-screen-%02d.png" % i)
 			view_screen = Vector2i(-1, -1)
-	print("SELFTEST tiles=%dx%d gates=%d rewards=%d movers=%d secrets=%d spawn=%s settled=%s on_floor=%s walked_px=%.0f jump_px=%.0f" % [W, H, gates.size(), rewards.size(), movers.size(), secrets.size(), p0, settled, floor_ok, abs(moved.x - settled.x), moved.y - top])
+	print("SELFTEST menu=%s save_load=%s tiles=%dx%d gates=%d rewards=%d movers=%d secrets=%d spawn=%s settled=%s on_floor=%s walked_px=%.0f jump_px=%.0f" % [menu_ok, save_ok, W, H, gates.size(), rewards.size(), movers.size(), secrets.size(), p0, settled, floor_ok, abs(moved.x - settled.x), moved.y - top])
 	get_tree().quit()

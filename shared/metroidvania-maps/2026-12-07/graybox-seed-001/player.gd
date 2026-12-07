@@ -25,8 +25,8 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var dir := Input.get_axis("ui_left", "ui_right")
-	var vdir := Input.get_axis("ui_up", "ui_down")
+	var dir := Input.get_axis("move_left", "move_right")
+	var vdir := Input.get_axis("move_up", "move_down")
 	var feet: String = world.tile_at(global_position + Vector2(0, -2))
 	var mid: String = world.tile_at(global_position + Vector2(0, -BODY.y / 2.0))
 	var below: String = world.tile_at(global_position + Vector2(0, 6))
@@ -40,7 +40,7 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2(dir * SPEED * 0.6, vdir * CLIMB)
 		if feet != "H" and mid != "H" and vdir <= 0:
 			velocity.y = 0
-		if Input.is_action_just_pressed("ui_accept"):
+		if Input.is_action_just_pressed("jump"):
 			climbing = false
 			velocity.y = -JUMP
 	else:
@@ -50,13 +50,13 @@ func _physics_process(delta: float) -> void:
 			# top of a lift: stand on it, level with the floor beside it; walk off or jump
 			global_position.y = (fc.y + 1) * world.T - 1
 			velocity.y = 0
-			if Input.is_action_just_pressed("ui_accept"):
+			if Input.is_action_just_pressed("jump"):
 				velocity.y = -JUMP
 		elif on_lift:
 			velocity.y = -LIFT
 		else:
 			velocity.y += GRAVITY * delta
-			if is_on_floor() and Input.is_action_just_pressed("ui_accept"):
+			if is_on_floor() and Input.is_action_just_pressed("jump"):
 				if vdir > 0 and world.tile_at(global_position + Vector2(0, 4)) == "-":
 					global_position.y += 10      # Down + Jump on a thin platform: drop through it
 				else:
