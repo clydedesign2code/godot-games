@@ -16,6 +16,13 @@
 
 `rows` 的符號：`.` 岩石，`o` 空間，`-` 可從下面跳上去的平台，`H` 可上可下的移動方式，`^` 只能往上的移動方式，`=` 會動的平台，`D` 開關門，`s` 踩踏開關，`d` 單向門，`h` 還沒踢下來的梯子。
 
+## 2026-12-07
+
+- 可以操作角色試玩的 Godot 4 灰盒：`graybox-seed-012/`、`graybox-seed-007/`（兩個資料夾也打包成 `godot-graybox.zip`）。用 Godot 4 開資料夾裡的 `project.godot`，按 F5。
+- 操作：方向鍵或 WASD 移動，空白鍵跳，上下鍵爬梯，M 看全圖，R 回起點，H 顯示隱藏牆。
+- 地圖新增隱藏牆：看起來是牆、其實走得過去，後面是放獎勵的小房間，或是一條捷徑。檢查時把隱藏牆都當實心牆，所以不找也能走完。
+- 檢查：Godot 4.6.2 無畫面自動測試通過（能載入、站穩、走、跳）。還沒有人完整走過一遍；會動的平台目前是固定木板；角色手感是通用估計值，不是任何一款遊戲的。
+
 ## 2026-12-06
 
 - 四張地圖：seed 007、009、010、012。各約 25 個畫面、5 個區域，一個畫面 1280×720，一格 40px。
@@ -29,4 +36,5 @@
 ```
 python3 scripts/plan_world.py examples/five-region.json out --seeds 1-16 --top 6
 python3 scripts/carve_terrain.py out/seed-*/world.json --px 8 --lang zh
+python3 scripts/export_godot.py out/seed-012/terrain.json --out graybox-seed-012
 ```
