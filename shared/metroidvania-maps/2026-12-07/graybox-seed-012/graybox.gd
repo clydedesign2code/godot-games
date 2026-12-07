@@ -295,7 +295,7 @@ func _update_hud() -> void:
 	for o in gate_open:
 		if o:
 			opened += 1
-	hud.text = "Arrows/WASD move  Space jump  Down+Space drop through a plank  Up/Down climb  M map  R back to start  H show secrets  Esc menu\nrewards %d/%d   shortcuts open %d/%d" % [got.size(), rewards.size(), opened, gates.size()]
+	hud.text = "Arrows/WASD move  Space jump  Down+Space drop through a plank  Up/Down climb  Tab or M map  R back to start  H show secrets  Esc menu\nrewards %d/%d   shortcuts open %d/%d" % [got.size(), rewards.size(), opened, gates.size()]
 
 
 func _process(_delta: float) -> void:
@@ -501,9 +501,8 @@ func _draw_method_tile(x: int, y: int, ch: String) -> void:
 	var cx := (x + 0.5) * T
 	var y0 := float(y * T)
 	if y == int(v[1]):
-		# the top tile is the standing row: only a cap level with the floor beside it
-		overlay.draw_rect(Rect2(x * T + 2, y0 + T - 8, T - 4, 8), col)
-		overlay.draw_rect(Rect2(x * T + 2, y0 + T - 8, T - 4, 8), Color(0, 0, 0, 0.5), false, 1.5)
+		# the top tile is the standing row: nothing drawn in it, only a cap just under the floor line
+		caps.append([Rect2(x * T + 2, y0 + T, T - 4, 8), col])
 		return
 	var base: bool = y == int(v[2])
 	match fam:
@@ -573,7 +572,11 @@ func ground_at(x: int, y: int, key := "ground") -> Color:
 	return C_EDGE
 
 
+var caps: Array = []     # [Rect2, colour] tops of ladders and lifts, drawn last
+
+
 func _draw_overlay() -> void:
+	caps.clear()
 	for y in H:
 		var x := 0
 		while x < W:
@@ -595,21 +598,21 @@ func _draw_overlay() -> void:
 				"H", "^" when vstyle.has(Vector2i(x0, y)):
 					_draw_method_tile(x0, y, ch)
 				"H" when tile(x0, y - 1) != "H":
-					# the top tile is the standing row: only a cap level with the floor, nothing sticks up
-					overlay.draw_rect(Rect2(x0 * T + 4, (y + 1) * T - 8, n * T - 8, 8), C_LADDER)
+					# the top tile is the standing row: only a cap whose top is the floor line, nothing sticks up
+					caps.append([Rect2(x0 * T + 4, (y + 1) * T, n * T - 8, 8), C_LADDER])
 				"H":
 					overlay.draw_rect(Rect2(x0 * T + 8, y * T, n * T - 16, T), C_LADDER)
 					overlay.draw_line(Vector2(x0 * T + 8, y * T + T / 2.0), Vector2(x * T - 8, y * T + T / 2.0), C_SOLID, 3)
 				"h":
 					# a ladder pulled up: a cap at floor level and its lowest rungs hanging just below, until kicked down
 					if tile(x0, y - 1) != "h":
-						overlay.draw_rect(Rect2(x0 * T + 4, (y + 1) * T - 8, n * T - 8, 8), C_LADDER)
+						caps.append([Rect2(x0 * T + 4, (y + 1) * T, n * T - 8, 8), C_LADDER])
 					elif tile(x0, y - 2) != "h" or tile(x0, y - 3) != "h":
 						overlay.draw_rect(Rect2(x0 * T + 8, y * T, n * T - 16, T), C_LADDER)
 						overlay.draw_line(Vector2(x0 * T + 8, y * T + T / 2.0), Vector2(x * T - 8, y * T + T / 2.0), C_SOLID, 3)
 				"^" when tile(x0, y - 1) != "^":
 					# the top of a lift is a cap you stand on, level with the floor beside it
-					overlay.draw_rect(Rect2(x0 * T + 2, (y + 1) * T - 8, n * T - 4, 8), C_LIFT)
+					caps.append([Rect2(x0 * T + 2, (y + 1) * T, n * T - 4, 8), C_LIFT])
 				"^":
 					overlay.draw_rect(Rect2(x0 * T + 6, y * T, n * T - 12, T), Color(C_LIFT, 0.55))
 					overlay.draw_line(Vector2(x0 * T + 10, y * T + 26), Vector2(x0 * T + T / 2.0, y * T + 10), C_SOLID, 3)
@@ -650,6 +653,9 @@ func _draw_overlay() -> void:
 		if not sc["found"] and not sc["sprite"]:
 			for c in sc["tiles"]:
 				overlay.draw_rect(Rect2(c.x * T, c.y * T, T, T), C_SOLID)
+	for cp in caps:
+		overlay.draw_rect(cp[0], cp[1])
+		overlay.draw_rect(cp[0], Color(0, 0, 0, 0.5), false, 1.5)
 	for lb in vlabels:
 		overlay.draw_string_outline(label_font, lb[0], lb[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(0, 0, 0, 0.85))
 		overlay.draw_string(label_font, lb[0], lb[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.95))
@@ -662,6 +668,44 @@ func _draw_overlay() -> void:
 		overlay.draw_line(Vector2(gx, 0), Vector2(gx, H * T), Color(1, 1, 1, 0.12), 2)
 	for gy in range(0, H * T + 1, sh):
 		overlay.draw_line(Vector2(0, gy), Vector2(W * T, gy), Color(1, 1, 1, 0.12), 2)
+
+
+## Climb the first ladder that ends beside a floor: hold Up from its foot, then step off sideways onto that floor.
+## Reports how far the feet end above (+) or below (-) the floor line, how much they still bob, and whether the
+## body then stands on the floor beside the ladder.
+func _ladder_test() -> String:
+	for x in range(1, W - 1):
+		for y in range(1, H - 4):
+			if tile(x, y) != "H" or tile(x, y - 1) == "H" or tile(x, y + 3) != "H":
+				continue
+			for side in [-1, 1]:
+				if tile(x + side, y + 1) != "." or tile(x + side, y) in [".", "w"]:
+					continue
+				var foot := y
+				while tile(x, foot + 1) == "H":
+					foot += 1
+				var floor_y := (y + 1) * T
+				player.global_position = Vector2((x + 0.5) * T, (foot + 1) * T - 1)
+				player.velocity = Vector2.ZERO
+				Input.action_press("move_up")
+				var lo := INF
+				var hi := -INF
+				for i in 240:
+					await get_tree().physics_frame
+					if i >= 180:
+						lo = min(lo, player.global_position.y)
+						hi = max(hi, player.global_position.y)
+				Input.action_release("move_up")
+				var act := "move_right" if side > 0 else "move_left"
+				Input.action_press(act)
+				for i in 30:
+					await get_tree().physics_frame
+				Input.action_release(act)
+				for i in 30:
+					await get_tree().physics_frame
+				var off_ok: bool = player.is_on_floor() and absf(player.global_position.y - floor_y) < 3.0
+				return "ladder=(%d,%d) top_feet_above_floor_px=%.0f top_bob_px=%.0f step_off_ok=%s" % [x, y, floor_y - hi, hi - lo, off_ok]
+	return "ladder=none"
 
 
 func _selftest() -> void:
@@ -691,6 +735,7 @@ func _selftest() -> void:
 	_apply_save(JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH)))
 	var save_ok := saved and player.global_position.distance_to(before) < 1.0
 	var menu_ok := get_node_or_null("/root/GameMenu") != null
+	var ladder := await _ladder_test()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shot="):
 			var base := arg.substr(7)
@@ -710,5 +755,5 @@ func _selftest() -> void:
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png(base + "-screen-%02d.png" % i)
 			view_screen = Vector2i(-1, -1)
-	print("SELFTEST menu=%s save_load=%s tiles=%dx%d gates=%d rewards=%d movers=%d secrets=%d spawn=%s settled=%s on_floor=%s walked_px=%.0f jump_px=%.0f" % [menu_ok, save_ok, W, H, gates.size(), rewards.size(), movers.size(), secrets.size(), p0, settled, floor_ok, abs(moved.x - settled.x), moved.y - top])
+	print("SELFTEST menu=%s save_load=%s tiles=%dx%d gates=%d rewards=%d movers=%d secrets=%d spawn=%s settled=%s on_floor=%s walked_px=%.0f jump_px=%.0f %s" % [menu_ok, save_ok, W, H, gates.size(), rewards.size(), movers.size(), secrets.size(), p0, settled, floor_ok, abs(moved.x - settled.x), moved.y - top, ladder])
 	get_tree().quit()

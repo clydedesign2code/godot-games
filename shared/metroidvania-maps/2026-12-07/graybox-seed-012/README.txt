@@ -3,7 +3,7 @@ has loaded, and its game window is maximized; press F5 to restart it. To stop th
 delete addons/graybox_autoplay.
 Arrows or WASD move, Space jumps, Up/Down climb ladders, Down + Space drops through a thin plank
 (ordinary floor never lets you through),
-M shows the whole map, R returns to the start, H shows hidden walls.
+Tab or M shows the whole map, R returns to the start, H shows hidden walls.
 Esc (pad Start) opens the system menu: resume, sound, controls (rebind keys), save and load progress,
 restart, quit. It is the shared menu from godot-games shared/addons/game_menu.
 Yellow = ladder (its top is a short bar level with the floor), blue = lift (carries you up),

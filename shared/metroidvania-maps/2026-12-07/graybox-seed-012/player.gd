@@ -32,6 +32,20 @@ func _physics_process(delta: float) -> void:
 	var below: String = world.tile_at(global_position + Vector2(0, 6))
 	var on_ladder := feet == "H" or mid == "H" or (below == "H" and vdir > 0)
 	var on_lift := feet == "^" or mid == "^"
+	var fc: Vector2i = world.cell_of(global_position + Vector2(0, -2))
+	# The top tile of a ladder is the standing row beside it, and its bottom edge holds you like that floor:
+	# climbing up ends standing level with the floor (walk straight off), Down climbs back down, Jump jumps.
+	var ladder_top: bool = feet == "H" and world.tile(fc.x, fc.y - 1) != "H"
+	if ladder_top and vdir <= 0 and (climbing or velocity.y >= 0):
+		climbing = false
+		global_position.y = (fc.y + 1) * world.T - 1
+		velocity = Vector2(dir * SPEED, 0)
+		if Input.is_action_just_pressed("jump"):
+			velocity.y = -JUMP
+		move_and_slide()
+		world.check_triggers(global_position)
+		queue_redraw()
+		return
 	if on_ladder and (climbing or vdir != 0 or (velocity.y >= 0 and not is_on_floor())):
 		climbing = true
 	if not on_ladder:
@@ -45,7 +59,6 @@ func _physics_process(delta: float) -> void:
 			velocity.y = -JUMP
 	else:
 		velocity.x = dir * SPEED
-		var fc: Vector2i = world.cell_of(global_position + Vector2(0, -2))
 		if on_lift and feet == "^" and world.tile(fc.x, fc.y - 1) != "^":
 			# top of a lift: stand on it, level with the floor beside it; walk off or jump
 			global_position.y = (fc.y + 1) * world.T - 1

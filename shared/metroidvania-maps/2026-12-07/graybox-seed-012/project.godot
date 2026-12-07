@@ -37,7 +37,7 @@ jump={
 }
 map={
 "deadzone": 0.4,
-"events": [Object(InputEventKey,"keycode":77), Object(InputEventJoypadButton,"device":-1,"button_index":4)]
+"events": [Object(InputEventKey,"keycode":77), Object(InputEventKey,"keycode":4194306), Object(InputEventJoypadButton,"device":-1,"button_index":4)]
 }
 back_to_start={
 "deadzone": 0.4,
