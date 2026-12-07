@@ -45,19 +45,34 @@ func _physics_process(delta: float) -> void:
 			velocity.y = -JUMP
 	else:
 		velocity.x = dir * SPEED
-		if on_lift:
+		var fc: Vector2i = world.cell_of(global_position + Vector2(0, -2))
+		if on_lift and feet == "^" and world.tile(fc.x, fc.y - 1) != "^":
+			# top of a lift: stand on it, level with the floor beside it; walk off or jump
+			global_position.y = (fc.y + 1) * world.T - 1
+			velocity.y = 0
+			if Input.is_action_just_pressed("ui_accept"):
+				velocity.y = -JUMP
+		elif on_lift:
 			velocity.y = -LIFT
 		else:
 			velocity.y += GRAVITY * delta
 			if is_on_floor() and Input.is_action_just_pressed("ui_accept"):
-				velocity.y = -JUMP
-			if vdir > 0 and is_on_floor() and world.tile_at(global_position + Vector2(0, 4)) == "-":
-				global_position.y += 10      # drop through a one-way platform
+				if vdir > 0 and world.tile_at(global_position + Vector2(0, 4)) == "-":
+					global_position.y += 10      # Down + Jump on a thin platform: drop through it
+				else:
+					velocity.y = -JUMP
 	move_and_slide()
 	world.check_triggers(global_position)
 	queue_redraw()
 
 
+var facing := 1.0
+
+
 func _draw() -> void:
-	draw_rect(Rect2(-BODY.x / 2.0, -BODY.y, BODY.x, BODY.y), Color(0.2, 0.75, 1.0))
-	draw_rect(Rect2(-BODY.x / 2.0, -BODY.y, BODY.x, 14), Color(1, 1, 1))
+	if velocity.x != 0:
+		facing = signf(velocity.x)
+	var r := Rect2(-BODY.x / 2.0, -BODY.y, BODY.x, BODY.y)
+	draw_rect(r, Color(0.98, 0.96, 0.92))
+	draw_rect(r, Color(0.08, 0.08, 0.1), false, 3)
+	draw_circle(Vector2(facing * BODY.x * 0.22, -BODY.y + 14), 3.5, Color(0.08, 0.08, 0.1))
