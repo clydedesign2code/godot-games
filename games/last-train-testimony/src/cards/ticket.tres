@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ticket"
+title = "故意掉落車票"
+cost = 1
+category = 1
+description = "彎腰撿票時，看清身旁一格內某人的後頸有沒有印記。"
+fixed = false

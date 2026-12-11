@@ -37,6 +37,7 @@
 | Driflow（2.5D 橫向探索冒險，3D 外觀）| `games/Driflow/`（獨立私有 repo）| Godot 4.6.2 | 並行開發中，規則見其 `AGENTS.md` |
 | Couch Town（多人小鎮機制原型，同屏雙人，暫定名）| `games/couch-town/` | Godot 4.6（Compatibility），320×180 像素 | 開場選單三種玩法：夜晚回合、一間一間（Crawl 式）、自由小鎮；殭屍／狼人、道士（桃木劍、五張符、宮廟補符）、醉拳師傅（咖啡廳喝酒，打退打倒但殺不死）、鎮民感染、憋氣、棺材與墓園、AI 朋友、頭上按鍵提示；待用戶試玩選主線，見其 `DESIGN.md` |
 | Pixel Adventure（2D 劇情探索冒險，Popochiu 點擊式，暫名）| `games/pixel-adventure/`（獨立私有 repo）| Godot 4.6.2 + Popochiu 2.1.1，320×180 像素 | 2026-11-30 新增；私有，進度與設計見其 `README.md` |
+| 末班車證詞（車廂推理戰棋灰盒，暫名）| `games/last-train-testimony/` | Godot 4.6（Compatibility），960×540 | 2026-12-11 新增灰盒：3×7 車廂、隧道與「它」的規則移動、12 張調查牌；待用戶試玩，見其 `DESIGN.md` |
 
 > 2d-avg 與 Driflow 是**不同的遊戲、同時並行**，不是二選一；每次任務先確認是哪一款，程式、素材與決策互不混用。Couch Town 是另一個獨立的機制原型，也不混用。Pixel Adventure 也是獨立專案；它和 2d-avg 都用 Popochiu，但不是同一款遊戲。
 

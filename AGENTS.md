@@ -26,6 +26,7 @@ godot-games/
 ├── games/            ← 各遊戲獨立子目錄，每個子目錄都是完整 Godot 專案
 │   ├── 2d-avg/         ← 2D 像素探索解謎冒險（Animal Well 式，原 _Godot_2D_AVG）
 │   ├── couch-town/     ← 多人小鎮機制原型（同屏雙人、像素風，暫定名）
+│   ├── last-train-testimony/ ← 末班車證詞：車廂推理戰棋灰盒（暫名，2026-12-11）
 │   ├── Driflow/        ← 2.5D 橫向探索冒險，3D 外觀（獨立私有 repo，本 repo 忽略）
 │   ├── pixel-adventure/ ← 2D 劇情探索冒險，Popochiu 點擊式（暫名；獨立私有 repo，本 repo 忽略）
 │   ├── udemy-frogger/  ← Udemy 課程：Frogger 複製版（已完成）
@@ -52,6 +53,8 @@ godot-games/
 
 處理 `games/couch-town/` 時，先讀 `games/couch-town/DESIGN.md`（像素規格、操作、切片範圍、未決定事項）。它是獨立的新專案，不是 Driflow 也不是 2d-avg；擴大範圍前先問用戶。
 
+處理 `games/last-train-testimony/` 時，先讀 `games/last-train-testimony/DESIGN.md`。它是獨立灰盒（2026-12-11 用戶同意建立），只驗證核心循環（隧道黑暗＋「它」的規則移動＋用卡牌試探）；跨局知識鎖、美術、音效與劇情都還沒做，擴大範圍前先問用戶。它和 pixel-adventure 的雨夜月台是不同專案，世界觀要不要接合還沒決定。
+
 處理 `games/pixel-adventure/` 時，先讀 `games/pixel-adventure/README.md`。它是獨立私有 repo（`clydedesign2code/pixel-adventure`，本 repo 的 `.gitignore` 忽略整個資料夾），commit 與 push 都在那個資料夾裡做；設計內容不寫進本 repo 的已追蹤檔案。它是獨立的新專案（Popochiu 點擊式冒險框架），不是 2d-avg（2d-avg 也裝了 Popochiu，但是不同的遊戲），程式、素材與決策互不混用。操作與解謎規則還沒定，目前只做一個房間驗證；擴大範圍前先問用戶。測試：`PIXEL_ADV_TEST=1` 加 headless 執行主場景，應印出 `PLAYER_START`、`PLATFORM_WALK_PASS`、`TIMETABLE_WALK_PASS`。
 
 ---
@@ -62,6 +65,7 @@ godot-games/
 |------|---------|--------|---------|------|
 | `games/2d-avg/` | Godot 4.6 | Dialogic 2.0、Popochiu 2.1.1 | GDScript | 原創 2D 探索解謎（Animal Well 式），並行主線 |
 | `games/couch-town/` | Godot 4.6（Compatibility） | — | GDScript | 原創多人小鎮機制原型；同屏雙人；320×180 像素、整數縮放 |
+| `games/last-train-testimony/` | Godot 4.6（Compatibility） | game_menu（共用選單） | GDScript | 原創車廂推理戰棋灰盒（暫名）；純色塊；規則在 `src/core/train_car.gd`；測試 `tests/run_all.sh` |
 | `games/Driflow/` | Godot 4.6.2 | — | GDScript | 原創 2.5D 橫向探索冒險（3D 外觀），獨立私有 repo，並行主線 |
 | `games/pixel-adventure/` | Godot 4.6.2（Compatibility） | Popochiu 2.1.1 | GDScript | 原創 2D 劇情探索冒險（點擊式，暫名），獨立私有 repo；320×180、整數縮放；目前一個房間 |
 | `games/tobis-musical-adventure/` | Godot 4.6（Compatibility） | — | GDScript | 私有原型，不提交回本 repo；見其 `AGENTS.md` |
