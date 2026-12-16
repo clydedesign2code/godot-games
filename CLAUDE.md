@@ -50,6 +50,7 @@
 | 人物／物品製作 SOP（參考、規格、量測、閘門）| `character-prop-sop` |
 | 視覺優化（拆物件、排優先級、一次一個、風格一致；全專案共用）| `visual-polish-sop` |
 | 謎題／探索路線設計與審查（依賴圖、死局、驗收）| `pdc-review` |
+| 角色移動手感（加減速、轉向傾斜、跳躍容錯、腳掌貼地，分里程碑做）| `inside-character-feel` |
 | Godot 實戰踩坑筆記（我們專案實測過的問題與做法）| `godot_expert` |
 | Godot 系統知識：存檔、輸入、鏡頭、聲音、素材匯入、開工前設計提問（外部收錄，先讀 `VENDOR.md`）| `vendor/godotprompter/*` |
 | 自我進化 / 復盤 | `self_improving_agent` |

@@ -125,6 +125,7 @@ godot-games/
 - `visual-polish-sop`（全專案共用的視覺優化流程：拆物件清單 → 依優先級一次優化一個 → 對照專案色彩／造型原則檢查一致性 → 使用者確認；目前風格「精緻簡單」，材質用網點與輕微漸變）
   - **每次視覺優化都要留改前／改後對照**（用戶 2026-12-02：「每一次我們如果有做這種視覺優化的話，記得記錄一下前後的對比」，所有專案都適用）：在遊戲實際鏡頭、同一個站位拍改前和改後，存進該專案的文件資料夾，做成一張上下對照圖，並列在該專案的視覺優化清單裡。couch-town 的做法：圖放 `docs/visual_polish/`，對照圖用 `tests/compare_images.gd` 合成，清單在 `docs/VISUAL_POLISH.md`。完整規則（檔名不可覆蓋、紀錄只增不刪）見上方「全局規則：視覺優化一定要留改前／改後紀錄」。
 - `pdc-review`（謎題依賴圖：從目標倒推前置條件、AND／OR、並行路線、線索與死局審查、實作驗收案例；2d-avg 與 Driflow 共用）
+- `inside-character-feel`（INSIDE 式角色移動手感，分里程碑做：M1 加減速、轉向傾斜、coyote time、跳躍緩衝、步頻跟著速度；M2 腳掌貼地、落地緩衝。已有角色控制器的遊戲把做法改進原本的控制器，不另加一支）
 - `godot_expert`（我們在 Godot 4.6.2 實際踩過的坑與做法，依主題分組：測試與擷取、渲染、輸入與 GUI、GDScript 與場景檔、物理與關卡、角色動作與 IK、聲音、Blender；寫或測 Godot 程式前先查。通用系統做法讀 `vendor/godotprompter`）
 - `vendor/godotprompter/*`（外部收錄、已審查：`save-load`、`input-handling`、`camera-system`、`audio-system`、`assets-pipeline`、`godot-grill`；先讀同資料夾 `VENDOR.md` 的使用規則：專案規則優先、我們用 Godot 4.6 所以 4.7 的內容不適用、只用 GDScript）
 - `self_improving_agent`（自我進化、復盤）
