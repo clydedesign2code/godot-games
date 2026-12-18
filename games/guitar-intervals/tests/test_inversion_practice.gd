@@ -224,6 +224,7 @@ func _run() -> void:
 	await check_sus_and_sixth_lookup()
 	await check_five_strings()
 	await check_selector_layout()
+	await check_lookup_layout()
 	await check_local_rejection()
 	print("Chord explorer: %d checks, %d failures" % [checks, failures])
 	quit(int(failures > 0))
@@ -313,6 +314,66 @@ func check_selector_layout() -> void:
 		for element: Control in [app, page, page.composition, page.formula_label, page.board, page.question, page.region_controls]:
 			check(element.get_global_rect().end.x <= viewport_size.x + 1, "Full chord fits the actual window, including its composition")
 		await save_preview("chord-controls-%d" % viewport_size.x)
+
+
+func check_lookup_layout() -> void:
+	if page.extra_qualities.visible:
+		await click(page.more_quality_button)
+	await click(page.inversion_buttons[0])
+	await click(page.display_buttons[2])
+	if not page.finger_toggle.button_pressed:
+		await click(page.finger_toggle)
+	for viewport_size in [Vector2i(1360, 900), Vector2i(1024, 768), Vector2i(768, 1024)]:
+		root.size = viewport_size
+		await frames()
+		# C on three strings, Cm7 on four, and the Cm7 shell with its extra line of text.
+		for state in [[0, 0], [6, 1], [6, 0]]:
+			await click(page.quality_buttons[state[0]])
+			await click(page.count_buttons[state[1]])
+			await click(page.string_group_buttons[0])
+			app.page_scroll.scroll_vertical = 0
+			await frames()
+			await frames()
+			var label := "%s on %d strings at %s" % [page.question.text, page.string_count, viewport_size]
+			var board: Control = page.board
+			check(board._bank_count() == 1 and page.overview.visible == (not board.shows_whole_neck()), "Lookup draws one row, with the strip only when zoomed: " + label)
+			for pos: Vector2i in page.selection:
+				check(Rect2(Vector2.ZERO, board.size).grow(-10).has_point(board.cell_center(pos)), "Grip is on the board: " + label)
+			check(page.board_bar.get_global_rect().end.y <= viewport_size.y, "Grip pager and label switches stay in view: " + label)
+			check(board.size.y >= page.BOARD_HEIGHTS.x and board.size.y <= page.BOARD_HEIGHTS.y, "Board height stays in its range: " + label)
+			check(page.listen_button.get_global_rect().end.y <= board.global_position.y, "Play sits in the title row above the board: " + label)
+			for control: Control in [page.display_buttons[0], page.finger_toggle, page.shape_counter]:
+				check(control.global_position.y >= board.get_global_rect().end.y, "Board options sit under the board: " + label)
+			check(page.practice_button.global_position.y >= page.board_bar.get_global_rect().end.y and page.reveal_button.global_position.y >= page.board_bar.get_global_rect().end.y, "Practice keys sit below the lookup screen: " + label)
+			if viewport_size.x > viewport_size.y:
+				check(board.shows_whole_neck(), "Landscape shows every fret: " + label)
+			else:
+				check(board._column_width() >= board.WINDOW_FRET_WIDTH and board._dot_radius() >= 22.0, "Upright tablet draws a large grip: " + label)
+			if viewport_size == Vector2i(1360, 900):
+				check(page.footer.get_global_rect().end.y <= viewport_size.y and board._dot_radius() >= 21.0, "Desktop shows the practice panel too, with larger dots: " + label)
+		await save_preview("chord-lookup-layout-%d" % viewport_size.x)
+	root.size = Vector2i(768, 1024)
+	await frames()
+	await click(page.quality_buttons[6])
+	await click(page.count_buttons[1])
+	await frames()
+	var zoomed_first: int = page.board.first_fret
+	await click(page.overview, page.overview.fret_center(2))
+	check(page.board.first_fret == 1 and zoomed_first > 1 and page.board.cell_center(Vector2i(5, 1)).x > 0, "Tapping the strip moves the board to the nut")
+	await pick(6, 1)
+	check(app.tone_player.current_notes == [41] and page.selection == page.shapes[page.shape_index], "A note far from the grip can still be heard")
+	await click(page.next_shape_button)
+	check(page.window_center == 0 and page.board.window_focus == page.shapes[page.shape_index], "Another grip brings the board back to it")
+	for pos: Vector2i in page.selection:
+		check(page.board.cell_center(pos).x > 0, "The new grip is in view")
+	check(page.previous_shape_button.text == "←" and page.previous_shape_button.size.x >= 44, "Narrow pager keeps touch-sized arrows")
+	await click(page.reveal_button)
+	check(not page.overview.visible and page.board.shows_whole_neck() and not page.shape_pager.visible, "A covered lookup returns to the plain full neck")
+	await click(page.reveal_button)
+	await click(page.finger_toggle)
+	await click(page.count_buttons[2])
+	await click(page.string_group_buttons[1])
+	await click(page.inversion_buttons[1])
 
 
 func check_sus_and_sixth_lookup() -> void:

@@ -87,6 +87,14 @@ func check_entry() -> void:
 		root.size = viewport_size
 		await settle()
 		var last := Vector2i(5, 15)
+		var upright: bool = viewport_size.x < viewport_size.y
+		check(board._bank_count() == 1 and page.overview.visible == upright, "Lookup keeps one row; only the zoomed row shows the whole-neck strip in %s" % viewport_size)
+		for pos: Vector2i in original:
+			check(Rect2(Vector2.ZERO, board.size).has_point(board.cell_center(pos)), "The grip stays on the board in %s" % viewport_size)
+		if upright:
+			check(not board.shows_whole_neck() and board.cell_center(last).x < 0, "An upright tablet zooms on the grip")
+			await click(page.overview, page.overview.fret_center(15))
+			check(board._last_fret() == Theory.LAST_FRET and board.first_fret > 1, "The strip moves the board to the top frets")
 		await click(board, board.cell_center(last))
 		check(app.tone_player.current_notes == [55] and board.sounding == [last], "Tablet reaches low E fret 15 in %s" % viewport_size)
 		check(page.selection == original, "Tablet audition keeps the voicing")
@@ -127,6 +135,11 @@ func check_full(width: float, expected_banks: int) -> void:
 	var open: Vector2 = board.cell_center(Vector2i(0, 0))
 	var first: Vector2 = board.cell_center(Vector2i(0, 1))
 	check(open.x < first.x and is_equal_approx(open.y, first.y), "Open strings sit to the left of fret 1")
+	var ring: float = board._dot_radius() + 6.0
+	for string in range(6):
+		var open_cell: Vector2 = board.cell_center(Vector2i(string, 0))
+		check(is_equal_approx(open_cell.x, open.x), "Open strings line up in one column")
+		check(open_cell.x - ring >= 0 and open_cell.x + ring <= board._nut_x() - 2.0, "An open-string dot and its ring fit between the edge and the nut")
 	check(board._column_width() >= board.MIN_FRET_WIDTH, "Each numbered fret has room for its heading")
 	for string in range(6):
 		for fret in range(16):
@@ -164,6 +177,53 @@ func check_focused() -> void:
 	move(board.global_position + board.cell_center(Vector2i(1, 1)))
 	board.focus_voicing([])
 	check(board.last_focused_fret == 0 and board.hovered == NONE and board.tooltip_text.is_empty(), "Clearing focus restores the full neck without stale metadata")
+
+
+func check_window() -> void:
+	var high := [Vector2i(3, 10), Vector2i(2, 12), Vector2i(1, 11), Vector2i(0, 11)]
+	board.set_fret_window(true, high)
+	await set_width(660)
+	check(board._bank_count() == 1 and not board.shows_whole_neck(), "A narrow lookup board zooms into one row")
+	check(board.first_fret > 1 and board.first_fret <= 10 and board._last_fret() >= 12, "The zoomed row contains the whole grip")
+	check(board._column_width() >= board.WINDOW_FRET_WIDTH, "Zoomed frets leave room for two-line labels")
+	for pos: Vector2i in high:
+		check(Rect2(Vector2.ZERO, board.size).has_point(board.cell_center(pos)), "Grip note inside the zoomed row")
+		check_hit(board.cell_center(pos), pos)
+	check(board.cell_center(Vector2i(0, board.first_fret - 1)).x < 0 and board.cell_center(Vector2i(0, 0)).x < 0, "Frets and open strings outside the row have no cell")
+	check_hit(Vector2(board._nut_x() * 0.5, board.cell_center(high[0]).y), NONE)
+	var name_column: float = board._nut_x()
+	for fret: int in [board.first_fret, board._last_fret()]:
+		check_hit(board.cell_center(Vector2i(5, fret)), Vector2i(5, fret))
+	var open_grip := [Vector2i(2, 0), Vector2i(1, 1), Vector2i(0, 0)]
+	board.set_fret_window(true, open_grip)
+	await settle()
+	check(board.first_fret == 1 and board._last_fret() < Theory.LAST_FRET, "An open-string grip keeps the nut in the zoomed row")
+	check(is_equal_approx(board._nut_x(), name_column) and board._shown_frets() == 9, "The string names keep one width, so the row shows as many frets beside the nut as higher up")
+	for pos: Vector2i in open_grip:
+		check_hit(board.cell_center(pos), pos)
+	board.set_fret_window(true, open_grip, 15)
+	await settle()
+	check(board._last_fret() == Theory.LAST_FRET and board.first_fret > 1, "A picked fret moves the row to that part of the neck")
+	check_hit(board.cell_center(Vector2i(5, 15)), Vector2i(5, 15))
+	board.set_fret_window(true, high)
+	await set_width(900)
+	check(board.shows_whole_neck() and board._bank_count() == 1, "A wide lookup board shows the whole neck")
+	await set_width(320)
+	check(board._bank_count() == 1 and board._shown_frets() >= board.WINDOW_MIN_FRETS, "A phone still gets one row of at least five frets")
+	for pos: Vector2i in high:
+		check_hit(board.cell_center(pos), pos)
+	var small: float = board._dot_radius()
+	board.set_single_bank_height(400)
+	await set_width(660)
+	check(board._dot_radius() > small and board._dot_radius() >= 24.0, "A taller board draws larger dots")
+	check(board._top() - board._dot_radius() - 5.0 >= board._top() - board._heading_rise(), "Fret headings stay clear of a sounding ring on the first string")
+	check(board.cell_center(Vector2i(5, board.first_fret)).y + board._dot_radius() <= board.size.y, "The lowest string's dot stays on the board")
+	for pos: Vector2i in high:
+		check_hit(board.cell_center(pos), pos)
+	board.set_single_bank_height(300)
+	board.set_fret_window(false)
+	await set_width(320)
+	check(board.first_fret == 1 and board.last_focused_fret == 0 and board._bank_count() == 3, "Leaving the zoom restores the stacked full neck")
 
 
 func check_position_feedback() -> void:
@@ -240,6 +300,7 @@ func _run() -> void:
 	await check_full(649, 2)
 	check(board.hovered == NONE and board.tooltip_text.is_empty(), "Changing banks clears the previous full-neck hover")
 	await check_focused()
+	await check_window()
 	await check_full(320, 3)
 	await check_position_feedback()
 	await check_rendered_banks()

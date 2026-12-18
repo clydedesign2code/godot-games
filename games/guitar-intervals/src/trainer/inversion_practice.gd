@@ -6,6 +6,7 @@ const Theory = preload("res://src/theory/fretboard_theory.gd")
 const Inversions = preload("res://src/theory/inversion_theory.gd")
 const Fingering = preload("res://src/theory/guitar_fingering.gd")
 const Board = preload("res://src/fretboard/fretboard.gd")
+const NeckOverview = preload("res://src/fretboard/neck_overview.gd")
 const StringGroupKey = preload("res://src/ui/string_group_key.gd")
 const P = preload("res://src/ui/instrument_theme.gd")
 
@@ -15,6 +16,8 @@ const SHORT_INVERSIONS := ["原位", "一轉", "二轉", "三轉"]
 const COMMON_QUALITIES := [0, 1, 6, 4, 5]
 const MORE_QUALITIES := [10, 11, 8, 9, 2, 3, 7, 12, 13]
 const NO_POSITION := Vector2i(-1, -1)
+const BOARD_HEIGHTS := Vector2(290.0, 400.0) # Shortest and tallest single-row board.
+const ROOMY_BOARD := 340.0 # Above this the practice panel shares the window too.
 enum DisplayMode { NOTE, INTERVAL, BOTH }
 
 var tone_player: Node
@@ -36,6 +39,7 @@ var selection: Array[Vector2i] = []
 var tones: Array = []
 var names: Array[String] = []
 var last_position := NO_POSITION
+var window_center := 0 # Fret picked on the overview; zero keeps the grip in view.
 var rejected_selection: Array[Vector2i] = []
 var feedback_pattern := ""
 var revealed := true
@@ -45,6 +49,7 @@ var mistakes := 0
 var rng := RandomNumberGenerator.new()
 
 var board: Control
+var overview: Control
 var advance: Timer
 var root_buttons: Dictionary = {}
 var quality_buttons: Dictionary = {}
@@ -59,10 +64,13 @@ var settings: VBoxContainer
 var selector_grid: GridContainer
 var region_controls: BoxContainer
 var inversion_section: BoxContainer
-var display_controls: BoxContainer
+var display_controls: HBoxContainer
 var display_header: BoxContainer
-var details_row: BoxContainer
-var screen_actions: HFlowContainer
+var board_bar: HFlowContainer
+var shape_pager: HBoxContainer
+var footer: PanelContainer
+var action_bar: BoxContainer
+var practice_actions: HBoxContainer
 var shape_info: Label
 var practice_button: Button
 var back_button: Button
@@ -98,6 +106,8 @@ func _ready() -> void:
 		board.queue_redraw()
 	)
 	resized.connect(_adapt_layout)
+	# The board's height follows the window, which can change while this page keeps its width.
+	get_viewport().size_changed.connect(_adapt_layout)
 	visible = false
 
 
@@ -235,18 +245,78 @@ func _build_controls() -> void:
 	var display := PanelContainer.new()
 	display.add_theme_stylebox_override("panel", P.panel(P.SCREEN, Color("080e0b"), 6, 12))
 	add_child(display)
+	# The board moves when the selectors above wrap; its height then follows the room left.
+	display.item_rect_changed.connect(_fit_board_height)
+	item_rect_changed.connect(_fit_board_height)
 	var screen := VBoxContainer.new()
+	screen.add_theme_constant_override("separation", 6)
 	display.add_child(screen)
+	# Title row: what the chord is, and one key to hear it.
 	display_header = BoxContainer.new()
+	display_header.add_theme_constant_override("separation", 10)
 	screen.add_child(display_header)
+	var chord_info := _flow(display_header)
+	chord_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chord_info.add_theme_constant_override("h_separation", 18)
 	question = _label("", 24, P.SCREEN_INK)
-	question.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	question.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	display_header.add_child(question)
-	display_controls = BoxContainer.new()
-	display_header.add_child(display_controls)
-	var display_choice := _control_group(display_controls, "指板標示", P.SCREEN_MUTED)
-	display_buttons = _keys(display_choice, ["音名", "音程", "兩者"], _set_display_mode)
+	chord_info.add_child(question)
+	composition = _label("", 15, P.TARGET)
+	formula_label = _label("", 15, P.TARGET)
+	bass_label = _label("", 15, P.ROOT)
+	for detail: Label in [composition, formula_label, bass_label]:
+		detail.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		chord_info.add_child(detail)
+	listen_button = _button(display_header, "試聽和弦", _listen)
+	listen_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	listen_button.add_theme_stylebox_override("normal", P.key(P.ROOT))
+	listen_button.add_theme_stylebox_override("hover", P.key(P.ROOT.lightened(0.13)))
+	listen_button.add_theme_stylebox_override("pressed", P.key(P.ROOT.darkened(0.08), true))
+	var play_focus := P.panel(Color.TRANSPARENT, P.INK, 4, 0)
+	play_focus.set_border_width_all(2)
+	listen_button.add_theme_stylebox_override("focus", play_focus)
+	for state in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		listen_button.add_theme_color_override(state, P.INK)
+	shape_info = _label("", 14, P.SCREEN_MUTED)
+	shape_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	screen.add_child(shape_info)
+	# The strip appears only when the board below shows part of the neck.
+	overview = NeckOverview.new()
+	if mono_font:
+		overview.add_theme_font_override("font", mono_font)
+	overview.visible = false
+	overview.fret_picked.connect(_move_window)
+	screen.add_child(overview)
+	board = Board.new()
+	board.read_quiz = true
+	board.nearby = false
+	board.conceal_answers = true
+	if mono_font:
+		board.add_theme_font_override("font", mono_font)
+	board.note_pressed.connect(_select_position)
+	board.fret_window_changed.connect(_update_overview)
+	screen.add_child(board)
+	board.item_rect_changed.connect(_fit_board_height)
+	board.custom_minimum_size = Vector2(0, 290)
+	readout = _label("", 16, P.SCREEN_INK)
+	readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	screen.add_child(readout)
+	readout.resized.connect(_fit_board_height)
+	# Under the board: other grips for this chord, and what the dots say.
+	board_bar = _flow(screen)
+	board_bar.add_theme_constant_override("h_separation", 16)
+	board_bar.add_theme_constant_override("v_separation", 6)
+	board_bar.resized.connect(_fit_board_height)
+	shape_pager = HBoxContainer.new()
+	shape_pager.add_theme_constant_override("separation", 8)
+	board_bar.add_child(shape_pager)
+	previous_shape_button = _button(shape_pager, "← 上個指法", _browse_shape.bind(-1))
+	previous_shape_button.accessibility_name = "上個指法"
+	shape_counter = _label("", 14, P.SCREEN_MUTED)
+	shape_pager.add_child(shape_counter)
+	next_shape_button = _button(shape_pager, "下個指法 →", _browse_shape.bind(1))
+	next_shape_button.accessibility_name = "下個指法"
+	display_controls = _control_group(board_bar, "指板標示", P.SCREEN_MUTED)
+	display_buttons = _keys(display_controls, ["音名", "音程", "兩者"], _set_display_mode)
 	display_buttons[DisplayMode.INTERVAL].tooltip_text = "以和弦根音為基準。R 是根音，m3 是小三度。"
 	display_buttons[DisplayMode.BOTH].tooltip_text = "圓點上行顯示音名，下行顯示相對於和弦根音的音程。"
 	for button in display_buttons:
@@ -262,50 +332,13 @@ func _build_controls() -> void:
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		finger_toggle.add_theme_stylebox_override(state, P.key(P.KEY, false))
 	finger_toggle.toggled.connect(func(_enabled: bool) -> void: _refresh())
-	display_controls.add_child(finger_toggle)
-	details_row = BoxContainer.new()
-	screen.add_child(details_row)
-	var chord_info := _flow(details_row)
-	chord_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chord_info.add_theme_constant_override("h_separation", 14)
-	composition = _label("", 15, P.TARGET)
-	chord_info.add_child(composition)
-	formula_label = _label("", 15, P.TARGET)
-	chord_info.add_child(formula_label)
-	bass_label = _label("", 15, P.ROOT)
-	chord_info.add_child(bass_label)
-	shape_info = _label("", 14, P.SCREEN_MUTED)
-	shape_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	screen.add_child(shape_info)
-	screen_actions = _flow(details_row)
-	listen_button = _button(screen_actions, "試聽和弦", _listen)
-	listen_button.add_theme_stylebox_override("normal", P.key(P.ROOT))
-	listen_button.add_theme_stylebox_override("hover", P.key(P.ROOT.lightened(0.13)))
-	listen_button.add_theme_stylebox_override("pressed", P.key(P.ROOT.darkened(0.08), true))
-	var play_focus := P.panel(Color.TRANSPARENT, P.INK, 4, 0)
-	play_focus.set_border_width_all(2)
-	listen_button.add_theme_stylebox_override("focus", play_focus)
-	for state in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
-		listen_button.add_theme_color_override(state, P.INK)
-	reveal_button = _button(screen_actions, "遮住位置", _toggle_reference)
-	practice_button = _button(screen_actions, "用這個練習", _enter_practice)
-	back_button = _button(screen_actions, "← 返回查閱", _leave_practice)
-	board = Board.new()
-	board.read_quiz = true
-	board.nearby = false
-	board.conceal_answers = true
-	if mono_font:
-		board.add_theme_font_override("font", mono_font)
-	board.note_pressed.connect(_select_position)
-	screen.add_child(board)
-	board.custom_minimum_size = Vector2(0, 290)
-	readout = _label("", 16, P.SCREEN_INK)
-	readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	screen.add_child(readout)
+	board_bar.add_child(finger_toggle)
 
-	var footer := PanelContainer.new()
+	# The lower panel belongs to practice: its entry keys, then feedback while answering.
+	footer = PanelContainer.new()
 	footer.add_theme_stylebox_override("panel", P.panel(P.CASE, P.LINE, 5, 12))
 	add_child(footer)
+	footer.resized.connect(_fit_board_height)
 	var controls := VBoxContainer.new()
 	controls.add_theme_constant_override("separation", 6)
 	footer.add_child(controls)
@@ -320,14 +353,21 @@ func _build_controls() -> void:
 	feedback = _label("", 15, P.INFO)
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controls.add_child(feedback)
+	action_bar = BoxContainer.new()
+	action_bar.add_theme_constant_override("separation", 8)
+	controls.add_child(action_bar)
+	practice_actions = HBoxContainer.new()
+	practice_actions.add_theme_constant_override("separation", 8)
+	action_bar.add_child(practice_actions)
+	practice_actions.add_child(_label("自我練習", 13, P.MUTED))
+	reveal_button = _button(practice_actions, "遮住位置", _toggle_reference)
+	practice_button = _button(practice_actions, "用這個練習", _enter_practice)
+	back_button = _button(practice_actions, "← 返回查閱", _leave_practice)
 	var actions := HFlowContainer.new()
+	actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions.add_theme_constant_override("h_separation", 8)
-	controls.add_child(actions)
+	action_bar.add_child(actions)
 	retry_button = _button(actions, "重練本題", _start_question)
-	previous_shape_button = _button(actions, "← 上個指法", _browse_shape.bind(-1))
-	shape_counter = _label("", 14, P.MUTED)
-	actions.add_child(shape_counter)
-	next_shape_button = _button(actions, "下個指法 →", _browse_shape.bind(1))
 	next_button = _button(actions, "下一題・換根音 →", _next_question)
 	next_button.tooltip_text = "保留弦組、和弦種類與轉位，換一個根音。"
 	next_button.add_theme_stylebox_override("normal", P.key(P.ROOT))
@@ -347,11 +387,38 @@ func _adapt_layout() -> void:
 	for i in inversion_buttons.size():
 		inversion_buttons[i].text = SHORT_INVERSIONS[i] if size.x < 800 else INVERSION_NAMES[i]
 		inversion_buttons[i].custom_minimum_size.x = 48 if size.x < 800 else 56
-	display_header.vertical = size.x < 800
-	display_controls.vertical = size.x < 450
+	display_header.vertical = size.x < 480
+	listen_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if display_header.vertical else Control.SIZE_SHRINK_END
 	question.add_theme_font_size_override("font_size", 20 if size.x < 480 else 24)
-	details_row.vertical = size.x < 670
-	screen_actions.custom_minimum_size.x = 0 if details_row.vertical else 290
+	# Narrow screens keep the pager to its arrows so the label switches share the row.
+	var compact := size.x < 800
+	previous_shape_button.text = "←" if compact else "← 上個指法"
+	next_shape_button.text = "→" if compact else "下個指法 →"
+	for arrow: Button in [previous_shape_button, next_shape_button]:
+		arrow.custom_minimum_size.x = 48 if compact else 0
+	action_bar.vertical = size.x < 560
+	_fit_board_height()
+
+
+## A taller window gives the board taller rows, as long as the label switches stay in view.
+func _fit_board_height() -> void:
+	if not is_visible_in_tree() or board.size.y <= 0:
+		return
+	var top := board.global_position.y
+	var ancestor := get_parent()
+	while ancestor != null:
+		if ancestor is ScrollContainer:
+			top += ancestor.scroll_vertical
+			break
+		ancestor = ancestor.get_parent()
+	# Only sizes that do not depend on the board's own height, so one pass settles it.
+	var free := get_viewport_rect().size.y - top
+	var below_board := readout.size.y + board_bar.size.y + 24.0
+	# Prefer showing the practice panel as well; give it up before the board gets cramped.
+	var height := free - below_board - footer.size.y - 40.0
+	if height < ROOMY_BOARD:
+		height = free - below_board - 6.0
+	board.set_single_bank_height(clampf(height, BOARD_HEIGHTS.x, BOARD_HEIGHTS.y))
 
 
 func set_active(value: bool) -> void:
@@ -476,6 +543,7 @@ func _start_question(preferred_shape: int = 0) -> void:
 	tone_player.stop()
 	selection.clear()
 	last_position = NO_POSITION
+	window_center = 0
 	complete = false
 	if is_practicing:
 		revealed = false
@@ -739,8 +807,25 @@ func _show_shape() -> void:
 	tone_player.stop()
 	selection.assign(shapes[shape_index])
 	last_position = NO_POSITION
+	window_center = 0
 	_set_feedback("橘色為最低音 {bass}（%s）。可點選各弦試聽，或播放整個指法。" % Inversions.degree_name(chord_index, inversion), P.INFO)
 	_refresh()
+
+
+## The overview strip asks for another part of the neck.
+func _move_window(fret: int) -> void:
+	if window_center != fret:
+		window_center = fret
+		_refresh()
+
+
+func _update_overview() -> void:
+	overview.visible = board.window_enabled and not board.shows_whole_neck()
+	if overview.visible:
+		var grip := {}
+		for position: Vector2i in board.markers:
+			grip[position] = board.markers[position].color
+		overview.show_window(board.first_fret, board._last_fret(), grip)
 
 
 func _describe_voicing(showing_shape: bool) -> String:
@@ -789,6 +874,10 @@ func _refresh() -> void:
 		board.markers[position] = {"text": board.note_labels[position], "color": color}
 	board.queue_redraw()
 	var showing_shape := (complete or revealed) and not shapes.is_empty()
+	# Lookup zooms on the grip. Recall keeps the whole neck, so the view never hints at the answer.
+	var zoom := showing_shape and not is_practicing
+	board.set_fret_window(zoom, shapes[shape_index] if zoom else [], window_center if zoom else 0)
+	_update_overview()
 	finger_toggle.disabled = not showing_shape
 	var fingers: Array[int] = []
 	if showing_shape:
@@ -829,6 +918,7 @@ func _refresh() -> void:
 	previous_shape_button.visible = showing_shape and shapes.size() > 1
 	next_shape_button.visible = previous_shape_button.visible
 	shape_counter.visible = showing_shape
+	shape_pager.visible = showing_shape
 	shape_counter.text = "指法 %d / %d" % [shape_index + 1, shapes.size()]
 	for i in display_buttons.size():
 		display_buttons[i].set_pressed_no_signal(i == display_mode)

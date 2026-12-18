@@ -90,7 +90,7 @@ func _start(config: Dictionary) -> void:
 			lesson_inversions.mono_font = mono_font
 			add_child(lesson_inversions)
 			lesson_inversions.lesson_edit_requested.connect(_edit)
-			_button(lesson_inversions.screen_actions, "開啟原影片", _open_video)
+			_button(lesson_inversions.practice_actions, "開啟原影片", _open_video)
 		lesson_inversions.start_lesson(playing)
 	else:
 		exercise.show()
