@@ -73,6 +73,7 @@ godot-games/
 - **優先順序（2026-12-17，使用者表示）**：測驗（「練習」下的雙音、和弦補音、指板讀譜、教學連結）是最不重要的部分。查閱中「查和弦」用得比「查音程」多
 - **查和弦版面（2026-12-17）**：使用者同意調整查和弦在電腦與 iPad 的版面；項目與細節由 Claude 提出。查和弦顯示指法時指板只畫一排：放不下 15 品就只畫指法附近的品，上方加整條琴頸總覽（`src/fretboard/neck_overview.gd`）可點選換位置；圓點與標示隨指板高度放大；測驗用的「遮住位置」「用這個練習」移到顯示區下方的「自我練習」列。作答中與遮住時維持整條琴頸。取捨：直立 iPad 上遠處的品要先點總覽才能試聽（`c66d4f9` 原本可直接點），待使用者確認。改前改後圖與紀錄在 `games/guitar-intervals/docs/VISUAL_POLISH.md`、`docs/visual_polish/`，過程見 `docs/devlogs/2026-12-17-chord-lookup-layout.md`。尚未重新發布網頁版
 - **使用者回覆（2026-12-17）**：直立 iPad 的單排指板「保留新的」。使用者另表示「其實我也很不喜歡這個琴頭」，未指定替代樣式；Claude 判斷改成對齊的弦號＋空弦音名欄（移除 `_draw_headstock()`），所有模式共用。使用者 2026-12-18 看過改前改後圖後回覆「Keep plain column」，確定保留弦名欄，不再畫琴頭。紀錄與對照圖見 `games/guitar-intervals/docs/VISUAL_POLISH.md`
+- **網頁版發布（2026-12-18）**：使用者回覆「Publish it」後，把新版面發布到 GitHub Pages（`gh-pages` 的 `0e5846d`，版本 `5ea085c5572e6c1b`）。發布前在本機瀏覽器測試時發現 Web 匯出漏了 `neck_overview.gd`，遊戲載不起來：Web 預設的 `export_files` 是手動清單，匯出不追 GDScript 的 `preload`。Claude 把檔案補進 `export_presets.cfg`，並讓 `tools/build_web.sh` 先比對 `src/` 與清單（漏列就停止）。規則：在 `src/` 新增腳本或場景時要同時更新這份清單；發布前先在瀏覽器開一次匯出的版本。
 
 ### 2026-07-10 | Popochiu 2.1.1 安裝（`games/2d-avg/`）
 - **狀態**：addon 已安裝並在 `project.godot` 啟用（`res://addons/popochiu/plugin.cfg` 等 3 個 plugin.cfg）

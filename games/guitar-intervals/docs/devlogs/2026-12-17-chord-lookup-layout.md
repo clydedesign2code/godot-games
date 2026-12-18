@@ -37,3 +37,14 @@ Godot 4.6.2、GDScript、macOS。14 個測試檔全部 0 失敗、日誌無 ERRO
 - 直立 iPad 的取捨：使用者回覆「保留新的」，單排指板與總覽維持。
 - 使用者說「其實我也很不喜歡這個琴頭」。`fretboard.gd` 移除 `_draw_headstock()`，`_nut_x()` 改成固定的弦名欄寬（`size.x * 0.1`，56–70 px），空弦格對齊在 `_open_x()`；有圓點的空弦不再寫弦名（`_shows_dot()`）。圓點半徑另受欄寬限制，空弦的圓點與外圈不會壓到琴枕。換成什麼樣子是 Claude 的判斷；使用者 2026-12-18 回覆「Keep plain column」，確定保留。
 - 驗證：14 個測試檔 headless 全部 0 失敗（`test_board_layout` 1034 項）。`test_multiselect` 的項數每次不同（隨機出題），不是漏測。
+
+## 追加：2026-12-18 發布網頁版，補上漏列的腳本
+
+使用者回覆「Publish it」，同意把新版面發布到公開的網頁版。
+
+- 依 README 的流程先用 `tools/build_web.sh` 匯出，在本機瀏覽器開啟後才發布。第一次開啟時遊戲沒有畫面，console 顯示 `Parse Error: Preload file "res://src/fretboard/neck_overview.gd" does not exist`。
+- 原因：Web 預設用 `export_filter="resources"`，`export_files` 是手動列出的清單（`export_presets.cfg` 裡有註解：4.6.2 的依賴掃描不追 GDScript 的 `preload`）。提交 `fa3686c` 新增了 `neck_overview.gd`，卻沒有加進清單。匯出本身 exit 0、日誌沒有錯誤行，14 個原生測試也都通過，只有在瀏覽器裡才看得出來。
+- 修正：把 `res://src/fretboard/neck_overview.gd` 加進 `export_files`。`tools/build_web.sh` 匯出前先比對 `src/` 下的腳本、場景與清單，漏列就停止並指出檔案（用一個暫時的假腳本確認過：會停，而且不寫出任何檔案）。README 的「發布測試版」補上這條規則。
+- 本機瀏覽器測試（修正後的匯出）：1024 × 768、768 × 1024、375 × 812、1360 × 900 四種尺寸；查和弦的單排指板、點總覽換位置、換指法後回到指法、Cm7 四弦加「兩者」與手指名稱、查音程、練習分頁。console 沒有新的錯誤。
+- 發布：`publish_web.py --build-dir build/web`，推到 `gh-pages` 的 `0e5846d`，版本 `5ea085c5572e6c1b`；腳本核對了公開入口的版本、資料檔雜湊與 WebAssembly 回應。之後另外在瀏覽器打開公開網址（有、沒有 `?v=` 兩種），768 × 1024 下是新版面，點總覽與切換標示正常，console 沒有錯誤。
+- 發布的檔案是 `fa3686c` 加上這裡記的匯出清單修正。仍未驗證：iPad 實機與 Safari。

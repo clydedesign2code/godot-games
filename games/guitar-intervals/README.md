@@ -50,6 +50,8 @@ GODOT_BIN=/Applications/Godot.app/Contents/MacOS/Godot python3 games/guitar-inte
 
 腳本匯出遊戲，將八個執行與授權檔發到 `gh-pages`，再核對公開入口載入的版本、遊戲資料檔雜湊和 WebAssembly 回應。直接使用輸出的 `?v=…` 連結測試當次發布，日常可收藏本頁上方的固定入口。也可以先用 `tools/build_web.sh <輸出目錄>` 供本機瀏覽器試玩，再用 `publish_web.py --build-dir <已測試的目錄>` 發布同一份檔案。
 
+Web 預設的 `export_files` 是手動列出的清單，因為匯出不會追 GDScript 的 `preload`。在 `src/` 新增腳本或場景時，要一併加進 `export_presets.cfg`；漏列時匯出不會報錯，但瀏覽器載入會失敗。`tools/build_web.sh` 會先比對 `src/` 與清單，漏列就停下來並指出檔案。發布前請在本機瀏覽器開一次匯出的版本，確認 console 沒有錯誤。
+
 ## 五個模式
 
 | 模式 | 操作 | 學習目的 |

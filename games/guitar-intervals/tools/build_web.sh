@@ -11,6 +11,20 @@ if [[ "$version" != 4.6.2.stable* ]]; then
   exit 1
 fi
 
+# The Web preset lists every exported file by hand, because the export does not follow GDScript
+# preloads. A script left out of the list still exports without an error, then fails to load in
+# the browser, so stop here instead.
+missing=0
+while IFS= read -r file; do
+  if ! grep -qF "\"res://$file\"" "$project_dir/export_presets.cfg"; then
+    echo "export_presets.cfg does not list res://$file. Add it to export_files of the Web preset." >&2
+    missing=1
+  fi
+done < <(cd "$project_dir" && find src -type f \( -name '*.gd' -o -name '*.tscn' \) -not -path 'src/voice/native/*' | sort)
+if [[ "$missing" != 0 ]]; then
+  exit 1
+fi
+
 mkdir -p "$output_dir" "$project_dir/.godot"
 output_dir="$(cd "$output_dir" && pwd)"
 args=(--headless --path "$project_dir")
