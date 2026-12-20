@@ -39,6 +39,9 @@ games/*/export_presets.cfg
 # Private prototype: kept out of this public repository.
 /games/tobis-musical-adventure/
 
+# Tobi 2D prototype (風丘試唱): private, kept out of this public repository.
+/games/tobi-2d/
+
 # Pixel Adventure (Popochiu) is kept in its own private GitHub repository.
 /games/pixel-adventure/
 
