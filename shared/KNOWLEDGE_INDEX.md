@@ -11,6 +11,7 @@
 
 | 工作主題／何時讀 | 文件 | 狀態 |
 | --- | --- | --- |
+| 自訂鏡位、沿路漸變、F1 編輯及跨遊戲更新 | [安裝、操作與範例](AREA_CAMERA.md) · [共用模組](addons/area_camera/) · [同步工具](sync_area_camera.py) | Godot 4.6.2 已在乾淨專案驗證，2026-12-23 |
 | 遊戲需用八音輪選音、連奏或接收音高事件 | [接入與試用說明](NOTE_WHEEL.md) · [共用元件](addons/note_wheel/) | Godot 4.6.2 已驗證，2026-12-09 |
 | 建立新 Godot 遊戲／原型、設定鍵盤與手把按鈕、加入玩法設定與存讀檔 | [新遊戲範本（內建選單）](templates/game-with-menu/project.godot) · [建立與擴充說明](GAME_MENU.md) · [共用元件](addons/game_menu/) | 所有遊戲與獨立原型，2026-12-05 |
 | 3D 素材、Blender、圖生 3D、授權、角色骨架與動畫 | [3D 工具鏈](3d-asset-toolchain.md) | 現行工具選擇規則，依各專案實測 |
