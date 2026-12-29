@@ -183,6 +183,7 @@ func _build_theme() -> void:
 	app_theme.set_stylebox("normal", "Button", P.key(P.KEY))
 	app_theme.set_stylebox("hover", "Button", P.key(Color("e4e7db")))
 	app_theme.set_stylebox("pressed", "Button", P.key(P.SCREEN, true))
+	app_theme.set_stylebox("hover_pressed", "Button", P.key(P.SCREEN, true))
 	app_theme.set_stylebox("disabled", "Button", P.key(Color("e1e4d9")))
 	var focus := P.panel(Color.TRANSPARENT, P.ROOT, 4, 0)
 	focus.set_border_width_all(2)
@@ -201,7 +202,8 @@ func _build_theme() -> void:
 	app_theme.set_color("font_disabled_color", "CheckButton", Color("969e8e"))
 	for state in ["normal", "pressed", "disabled"]:
 		app_theme.set_stylebox(state, "CheckButton", P.panel(Color.TRANSPARENT, Color.TRANSPARENT, 0, 4))
-	app_theme.set_stylebox("hover", "CheckButton", P.panel(Color("e0e4d6"), Color.TRANSPARENT, 3, 4))
+	for state in ["hover", "hover_pressed"]:
+		app_theme.set_stylebox(state, "CheckButton", P.panel(Color("e0e4d6"), Color.TRANSPARENT, 3, 4))
 	app_theme.set_stylebox("slider", "HSlider", P.panel(P.LINE, Color.TRANSPARENT, 2, 2))
 	app_theme.set_stylebox("grabber_area", "HSlider", P.panel(P.INK, Color.TRANSPARENT, 2, 2))
 	app_theme.set_stylebox("grabber_area_highlight", "HSlider", P.panel(P.INK, Color.TRANSPARENT, 2, 2))
@@ -291,10 +293,10 @@ func _build_ui() -> void:
 	practice_tabs.add_theme_constant_override("h_separation", 8)
 	content.add_child(practice_tabs)
 	mode_buttons.resize(MODE_TITLES.size())
-	for index in [4, 0, 1, 2, 3, 5]:
+	for index in [4, 0, 5, 1, 2, 3]:
 		var button := _button(MODE_TITLES[index], _navigate.bind(index))
 		button.toggle_mode = true
-		if index in [4, 0]:
+		if index in [4, 0, 5]:
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			tabs.add_child(button)
 		else:
@@ -302,6 +304,7 @@ func _build_ui() -> void:
 		mode_buttons[index] = button
 	practice_nav_button = _button("練習", func() -> void: _navigate(last_practice_mode))
 	practice_nav_button.toggle_mode = true
+	practice_nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.add_child(practice_nav_button)
 	var toolbar := HFlowContainer.new()
 	toolbar.add_theme_constant_override("h_separation", 12)
@@ -469,10 +472,14 @@ func _update_instrument_layout() -> void:
 	if is_instance_valid(instrument_body):
 		instrument_body.vertical = size.x < 1180.0
 		header.vertical = size.x < 720
-		tuning.visible = size.x >= 560
+		tuning.visible = size.x >= 900
+		mode_buttons[5].text = "教學" if size.x < 390 else MODE_TITLES[5]
+		mode_buttons[5].accessibility_name = MODE_TITLES[5]
 		var margin := 6 if size.x < 650 else 16
 		for edge in ["left", "right", "top", "bottom"]:
 			page_margins.add_theme_constant_override("margin_" + edge, margin)
+		if size.x >= 1024 and size.y < 740:
+			page_margins.add_theme_constant_override("margin_top", 6)
 		_update_interval_dock()
 
 
@@ -541,7 +548,7 @@ func _set_mode(value: int) -> void:
 	if mode == 4:
 		inversion_practice.return_to_lookup()
 	tutorial_practice.set_active(mode == 5)
-	practice_tabs.visible = mode in [1, 2, 3, 5]
+	practice_tabs.visible = mode in [1, 2, 3]
 	practice_nav_button.set_pressed_no_signal(practice_tabs.visible)
 	if practice_tabs.visible:
 		last_practice_mode = mode

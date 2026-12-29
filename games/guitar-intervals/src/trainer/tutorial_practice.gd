@@ -39,6 +39,11 @@ func _ready() -> void:
 	hide()
 	add_child(editor)
 	editor.start_requested.connect(_start)
+	editor.preview_requested.connect(_preview)
+	editor.preview_changed.connect(func() -> void:
+		if editor.is_visible_in_tree():
+			_stop()
+	)
 	add_child(exercise)
 	exercise.hide()
 	exercise.add_theme_constant_override("separation", 8)
@@ -98,6 +103,22 @@ func _start(config: Dictionary) -> void:
 		_load_question()
 
 
+func _preview(config: Dictionary) -> void:
+	if not editor.is_visible_in_tree() or editor.preview_button.disabled:
+		return
+	_stop()
+	if config.mode == "arpeggio":
+		shape = _ascending_shape(config.kind, config.root, config.first)
+		_listen()
+		return
+	var candidates := Chords.span_voicings(config.kind, config.root, config.inversion, config.count, config.first)
+	if not candidates.is_empty():
+		var pitches: Array[int] = []
+		for position in candidates.front():
+			pitches.append(Theory.midi(position))
+		tone_player.play_notes(pitches)
+
+
 func _open_video() -> void:
 	if playing.has("url"):
 		OS.shell_open(playing.url)
@@ -133,21 +154,23 @@ func _load_question() -> void:
 	var root_pc := (int(playing.root) + question_index / 4 * 7) % 12
 	var topic: int = playing.kind
 	names = Chords.note_names(topic, root_pc)
-	# Choose an ascending root–third–fifth voicing on successive strings.
-	shape = []
-	for candidate in Chords.span_voicings(topic, root_pc, 0, 3, first):
-		var bass := Theory.midi(candidate[0])
-		var third := Theory.midi(candidate[1])
-		var fifth := Theory.midi(candidate[2])
-		if third - bass == Chords.definition(topic).full_tones[1] and fifth - bass == 7:
-			shape = candidate
-			break
+	shape = _ascending_shape(topic, root_pc, first)
 	board.active_rows.assign(Chords.span_rows(3, first))
 	board.focus_voicing(shape)
 	board.markers.clear()
 	board.queue_redraw()
 	question.text = "%s%s · %d–%d 弦" % [names[0], TOPICS[topic], first, first + 2]
 	_prompt()
+
+
+static func _ascending_shape(topic: int, root_pc: int, first: int) -> Array:
+	for candidate in Chords.span_voicings(topic, root_pc, 0, 3, first):
+		var bass := Theory.midi(candidate[0])
+		var third := Theory.midi(candidate[1])
+		var fifth := Theory.midi(candidate[2])
+		if third - bass == Chords.definition(topic).full_tones[1] and fifth - bass == 7:
+			return candidate
+	return []
 
 
 func _prompt() -> void:
@@ -178,7 +201,8 @@ func _answer(position: Vector2i) -> void:
 func _listen() -> void:
 	demo.stop()
 	demo_step = 0
-	_demo_note()
+	if not shape.is_empty():
+		_demo_note()
 
 
 func _demo_note() -> void:

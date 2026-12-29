@@ -52,7 +52,7 @@ func lookup(raw: String) -> void:
 
 func _fetch() -> void:
 	_request = HTTPRequest.new()
-	_request.timeout = 6.0
+	_request.timeout = 12.0
 	_request.body_size_limit = 32 * 1024
 	_request.accept_gzip = false
 	add_child(_request)

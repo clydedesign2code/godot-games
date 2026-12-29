@@ -65,3 +65,24 @@ godot --path games/guitar-intervals --script res://tools/capture_chord_lookup.gd
 **圖**（`docs/visual_polish/`，各有 `_before.png` 與 `_after.png`）：`2026-12-17_headstock_C_*`、`2026-12-17_headstock_C-open_*`（含空弦的 C/G）、`2026-12-17_headstock_intervals_*`（查音程），尺寸為 `desktop` 與 `ipad-portrait`。
 
 **還沒解決的問題**：使用者尚未確認這個樣子；若想要的是「畫得好看的琴頭」而不是拿掉，需要另外設計。（2026-12-18 更新：已確認保留弦名欄，這一項結案。）
+
+---
+
+## 2026-12-29｜iPad 查和弦與換片試聽
+
+使用者希望持續改善操作與視覺。這一輪以查和弦、比較三弦與四弦 Cm7 以及換貼教學連結為主。下列版面與色彩細節為本輪設計決定。
+
+| 同尺寸對照 | 調整前 | 調整後 |
+|---|---|---|
+| 768 × 1024，C 大三和弦 | [根音分成三行](visual_polish/2026-12-29_ipad-controls_C_ipad-portrait_before.png) | [根音固定兩行](visual_polish/2026-12-29_ipad-controls_C_ipad-portrait_after.png) |
+| 768 × 1024，Cm7，音名與音程、指法開啟 | [弦位摘要換行，手指名稱重複](visual_polish/2026-12-29_ipad-controls_Cm7-labels_ipad-portrait_before.png) | [按弦位置旁顯示手指名，摘要一行](visual_polish/2026-12-29_ipad-controls_Cm7-labels_ipad-portrait_after.png) |
+| 1024 × 768，Cm7 | [根音換行](visual_polish/2026-12-29_ipad-controls_Cm7-labels_ipad-landscape_before.png) | [12 個半音同一排，轉位鍵顯示低音](visual_polish/2026-12-29_ipad-controls_Cm7-labels_ipad-landscape_after.png) |
+| 1360 × 900，C 大三和弦 | [原始控制列](visual_polish/2026-12-29_ipad-controls_C_desktop_before.png) | [重新對齊導覽與選項](visual_polish/2026-12-29_ipad-controls_C_desktop_after.png) |
+
+上圖由 Godot 4.6.2 在 macOS 同一渲染器擷取。目視比較自己專案的畫面，淺色機身和深色指板各佔主要區域。原先每個白鍵都有一樣的明度，根音分行後，升降音與自然音不易區分。保留按鍵上的升降記號，另加略深的灰綠底色，收淡鍵帽陰影。選中用深底反白，最低音以橘點和文字標示，和弦組成音用藍色。這些是專案配色，沒有從其他產品取樣。
+
+768 × 1024 下，原本 C 與 Cm7 的深色顯示區分別從 y=390 和 y=342 開始。調整後都在 y=301。第一輪旋轉會卡在寬版的最小寬度，後來加入視窗寬度限制並實測來回旋轉。短橫向視窗優先顯示切換標示與指法的按鍵，弦位摘要可往下捲動查看。三弦的 Cm7 會標示省略 G，切到四弦時收起提示，指板頂端保持在原位。
+
+教學連結從首列進入。在 iPad Air 11 吋模擬器的 Safari 以兩支教學影片測試，貼上第二支完整網址可直接取代第一支，讀到的標題和建議由逐音琶音變為 Cm7。空欄先點一下再長按較穩定。預聽採用第一題的實際音高，標題失敗時可保留修改重試。
+
+本輪未用實體 iPad 或真人訪測。下一輪可觀察手機直向查和弦時，如何縮短選項和指板間的捲動距離，並覆查不同瀏覽器鍵盤的首按行為。

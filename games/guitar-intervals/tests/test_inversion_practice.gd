@@ -88,7 +88,8 @@ func _run() -> void:
 	check(not page.next_button.is_visible_in_tree() and not page.stats.is_visible_in_tree() and not page.feedback.is_visible_in_tree(), "Lookup hides exercise-only controls and feedback")
 	check(page.board._last_fret() == Theory.LAST_FRET, "Reference offers every fret for audition")
 	check_grip("Initial C")
-	check(page.question.text.contains("C") and page.readout.text.contains("食指") and not page.info_row.visible, "Reference includes the chord and left hand fingering")
+	check(page.question.text.contains("C") and page.readout.text.contains("1 弦 3 品") and not page.info_row.visible, "Reference includes the chord and fret positions")
+	check(not page.readout.text.contains("食指"), "Finger names only appear beside notes when requested")
 	check(not page.finger_toggle.button_pressed and page.board.finger_labels.is_empty(), "Finger labels start off")
 	await click(page.finger_toggle)
 	check(page.board.finger_labels == {Vector2i(0,3):"食指", Vector2i(1,5):"無名指", Vector2i(2,5):"無名指"}, "Names match the default fingering, including the shared finger")
@@ -121,7 +122,7 @@ func _run() -> void:
 	await click(page.count_buttons[0])
 	await click(page.string_group_buttons[1])
 	await click(page.inversion_buttons[1])
-	check(page.inversion_buttons[1].text == "第一轉位" and page.inversion_buttons[1].tooltip_text.contains("C/E") and page.question.text.contains("C/E"), "Short inversion key and full slash chord in tooltip and heading")
+	check(page.inversion_buttons[1].text == "第一轉位  E" and page.inversion_buttons[1].tooltip_text.contains("C/E") and page.question.text.contains("C/E"), "Key shows bass without hover and slash chord appears in heading")
 	check(page.selection == [Vector2i(3,2),Vector2i(2,0),Vector2i(1,1)], "C/E on 432 uses E3 G3 C4 through the G-B tuning step")
 	check(page.board.finger_labels == {Vector2i(3,2):"中指", Vector2i(1,1):"食指"}, "Changed voicing uses new fingers and skips the open string")
 	await click(page.display_buttons[2])
@@ -323,9 +324,11 @@ func check_lookup_layout() -> void:
 	await click(page.display_buttons[2])
 	if not page.finger_toggle.button_pressed:
 		await click(page.finger_toggle)
-	for viewport_size in [Vector2i(1360, 900), Vector2i(1024, 768), Vector2i(768, 1024)]:
+	for viewport_size in [Vector2i(1360, 900), Vector2i(1024, 768), Vector2i(1024, 683), Vector2i(744, 1040), Vector2i(768, 1024)]:
 		root.size = viewport_size
 		await frames()
+		var key_positions: Array[Vector2] = []
+		var neck_top := -1.0
 		# C on three strings, Cm7 on four, and the Cm7 shell with its extra line of text.
 		for state in [[0, 0], [6, 1], [6, 0]]:
 			await click(page.quality_buttons[state[0]])
@@ -336,6 +339,17 @@ func check_lookup_layout() -> void:
 			await frames()
 			var label := "%s on %d strings at %s" % [page.question.text, page.string_count, viewport_size]
 			var board: Control = page.board
+			var positions: Array[Vector2] = []
+			for key: Button in page.root_buttons.values() + page.count_buttons + page.quality_keys.get_children():
+				positions.append(key.global_position)
+				check(key.size.x >= 44 and key.size.y >= 44 and key.get_global_rect().end.x <= viewport_size.x, "Key fits after rotating: " + label)
+			if key_positions.is_empty():
+				key_positions = positions
+				neck_top = board.global_position.y
+			check(positions == key_positions and is_equal_approx(neck_top, board.global_position.y), "Changing the string count keeps keys and the top of the neck still: " + label)
+			if state[0] == 6:
+				check(page.inversion_buttons[1].text.ends_with("E♭"), "The first inversion key identifies E-flat: " + label)
+				check(page.shell_detail.visible == (state[1] == 0) and (state[1] != 0 or page.shell_detail.text.contains("省略五度 G")), "Only a three-string Cm7 omits G: " + label)
 			check(board._bank_count() == 1 and page.overview.visible == (not board.shows_whole_neck()), "Lookup draws one row, with the strip only when zoomed: " + label)
 			for pos: Vector2i in page.selection:
 				check(Rect2(Vector2.ZERO, board.size).grow(-10).has_point(board.cell_center(pos)), "Grip is on the board: " + label)
@@ -362,6 +376,9 @@ func check_lookup_layout() -> void:
 	check(page.board.first_fret == 1 and zoomed_first > 1 and page.board.cell_center(Vector2i(5, 1)).x > 0, "Tapping the strip moves the board to the nut")
 	await pick(6, 1)
 	check(app.tone_player.current_notes == [41] and page.selection == page.shapes[page.shape_index], "A note far from the grip can still be heard")
+	await click(page.listen_button)
+	check(page.window_center == 0 and page.board.first_fret == zoomed_first and page.board.sounding == page.selection, "Listen brings the current grip back into view")
+	await click(page.overview, page.overview.fret_center(2))
 	await click(page.next_shape_button)
 	check(page.window_center == 0 and page.board.window_focus == page.shapes[page.shape_index], "Another grip brings the board back to it")
 	for pos: Vector2i in page.selection:
@@ -410,7 +427,7 @@ func check_sus_and_sixth_lookup() -> void:
 			check(page.shape_info.text.contains("省略五度 G") and page.shape_info.text.contains("六度"), "Sixth shell names the omitted fifth and retained sixth")
 			check(not page.shape_info.text.contains("七度") and page.inversion_buttons[2].disabled, "No seventh or omitted fifth bass in a sixth shell")
 	await click(page.more_quality_button)
-	check(not page.quality_buttons[9].is_visible_in_tree() and page.more_quality_button.text.contains("m6"), "Collapsed control retains the chosen additional quality")
+	check(not page.quality_buttons[9].is_visible_in_tree() and page.more_quality_button.text.contains("m6") and page.more_quality_button.button_pressed, "Collapsed control retains and highlights the chosen additional quality")
 	await click(page.count_buttons[1])
 	check(page.chord_index == 9 and page.selection.size() == 4 and page.inversion_buttons[2].visible and not page.inversion_buttons[2].disabled, "Four-string Cm6 restores all four tones and its fifth inversion choice")
 

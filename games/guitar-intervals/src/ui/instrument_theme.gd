@@ -4,13 +4,14 @@ extends RefCounted
 const DESK := Color("d1d2c9")
 const CASE := Color("eeeee6")
 const INK := Color("242821")
-const MUTED := Color("666c61")
+const MUTED := Color("555d53")
+const ACCIDENTAL := Color("dce1d7")
 const LINE := Color("bfc3b7")
 const KEY := Color("fafaf2")
 const SHADOW := Color("afb4a7")
 const SCREEN := Color("171e1b")
 const SCREEN_GRID := Color("3c4940")
-const SCREEN_MUTED := Color("8f9f91")
+const SCREEN_MUTED := Color("a6b6a9")
 const SCREEN_INK := Color("eef1df")
 const ROOT := Color("f07845")
 const TARGET := Color("83b7dc")
@@ -33,7 +34,7 @@ static func panel(fill: Color, border: Color, radius: int = 5, margin: int = 12)
 static func key(fill: Color, pressed: bool = false) -> StyleBoxFlat:
 	var style := panel(fill, INK if pressed else LINE, 4, 10)
 	style.border_width_bottom = 1 if pressed else 3
-	style.shadow_color = Color(0.1, 0.15, 0.08, 0.12)
-	style.shadow_size = 1 if pressed else 2
-	style.shadow_offset = Vector2(0, 1 if pressed else 2)
+	style.shadow_color = Color(0.1, 0.15, 0.08, 0.09)
+	style.shadow_size = 0 if pressed else 2
+	style.shadow_offset = Vector2(0, 1)
 	return style

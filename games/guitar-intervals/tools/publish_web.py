@@ -18,15 +18,90 @@ URL = "https://clydedesign2code.github.io/godot-games/guitar-intervals/"
 FILES = ("index.html", "index.js", "index.wasm", "index.pck", "index.png",
          "index.audio.worklet.js", "index.audio.position.worklet.js", "licenses.txt")
 
+# Run only inside Godot's failure notice. Keep the original error visible while
+# offline and never retry in a loop. The page's <base> can point to a retired
+# build, so resolve the release marker against the landing URL explicitly.
+RETRY = r"""
+        document.getElementById('status-splash')?.remove();
+        statusOverlay.style.background = '#171e1b';
+        statusNotice.style.cssText = 'display:block;background:#eeeee6;color:#242821;' +
+            'border:0;padding:24px;overflow-wrap:anywhere;line-height:1.6';
+        const title = document.createElement('strong');
+        title.style.display = 'block';
+        title.textContent = '指板載入失敗';
+        statusNotice.prepend(title);
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.id = 'retry-release';
+        retry.textContent = '重新載入最新版';
+        retry.style.cssText = 'background:#f07845;color:#171e1b;border:0;border-radius:5px;' +
+            'min-height:44px;padding:0 20px;margin-top:12px;font:600 16px system-ui;cursor:pointer';
+        const hint = document.createElement('div');
+        hint.setAttribute('role', 'status');
+        statusNotice.append(retry, hint);
+        retry.onclick = async () => {
+            retry.disabled = true;
+            hint.textContent = '正在確認最新版本…';
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10000);
+            try {
+                const page = new URL(window.location.href);
+                const response = await fetch(new URL('build.txt', page), {
+                    cache: 'no-store', signal: controller.signal,
+                });
+                const version = (await response.text()).trim();
+                if (!response.ok || !/^[a-f0-9]{16}$/.test(version)) throw new Error();
+                page.searchParams.set('v', version);
+                page.searchParams.set('retry', Date.now());
+                window.location.replace(page.href);
+            } catch {
+                hint.textContent = '暫時無法取得最新版，請確認網路後再試。';
+                retry.disabled = false;
+            } finally {
+                clearTimeout(timer);
+            }
+        };
+"""
+
+
+def landing_shell(shell):
+    """Hook the Godot 4.6.2 failure UI, even if index.js itself is gone."""
+    engine = "const engine = new Engine(GODOT_CONFIG);"
+    features = "const missing = Engine.getMissingFeatures("
+    notice = "setStatusMode('notice');"
+    start = "engine.startGame("
+    markers = ("<head>", engine, features, notice, start)
+    if "<base " in shell or any(shell.count(tag) != 1 for tag in markers):
+        raise ValueError("Unexpected Godot Web shell. Check the release paths and recovery UI.")
+    # Construct the engine inside the loader, after its failure UI is available.
+    # Godot 4.6.2's init() doesn't forward an HTTP failure from the WASM fetch.
+    # Observe the same streaming response first so a 404 reaches the notice.
+    guarded = """if (typeof Engine === 'undefined') {
+            displayFailureNotice('無法載入指板程式（index.js）。');
+            return;
+        }
+        const engine = new Engine(GODOT_CONFIG);
+        function startGame(options) {
+            const exe = GODOT_CONFIG.executable;
+            return Engine.load(exe, GODOT_CONFIG.fileSizes[exe + '.wasm'])
+                .then(() => engine.startGame(options));
+        }
+        """
+    return (shell.replace(engine, "")
+            .replace(start, "startGame(")
+            .replace(features, guarded + features)
+            .replace(notice, notice + RETRY))
+
 
 def deploy(build, checkout):
+    shell = landing_shell((build / "index.html").read_text())
     digest = hashlib.sha256()
     for name in FILES:
         digest.update(hashlib.sha256((build / name).read_bytes()).digest())
+    # A change to the landing page must invalidate a cached URL even if the
+    # exported runtime and pack are unchanged.
+    digest.update(hashlib.sha256(shell.encode()).digest())
     version = digest.hexdigest()[:16]
-    shell = (build / "index.html").read_text()
-    if "<head>" not in shell or "<base " in shell:
-        raise ValueError("Unexpected Godot Web shell. Check relative resource URLs before publishing.")
 
     def git(*args, **kwargs):
         return subprocess.run(["git", *args], cwd=checkout, check=True, **kwargs)
@@ -34,9 +109,19 @@ def deploy(build, checkout):
     git("init", "-q", "-b", BRANCH)
     git("remote", "add", "origin", REMOTE)
     remote_branch = git("ls-remote", "--heads", "origin", "refs/heads/" + BRANCH,
-                        capture_output=True, text=True).stdout
+                        stdout=subprocess.PIPE, text=True).stdout
     if remote_branch:
-        git("fetch", "-q", "--depth=1", "origin", "refs/heads/" + BRANCH)
+        # A previous Pages fetch may already contain the exact deployed commit.
+        # Reuse it instead of downloading the WebAssembly runtime again.
+        head = remote_branch.split()[0]
+        cached = subprocess.run(["git", "cat-file", "-e", head + "^{commit}"], cwd=GAME,
+                                stderr=subprocess.DEVNULL).returncode == 0
+        if cached:
+            root = git("-C", str(GAME), "rev-parse", "--show-toplevel",
+                       capture_output=True, text=True).stdout.strip()
+            git("fetch", "-q", "--depth=1", "--no-tags", root, head)
+        else:
+            git("fetch", "-q", "--depth=1", "origin", "refs/heads/" + BRANCH)
         git("merge", "--ff-only", "FETCH_HEAD")
 
     site = checkout / "guitar-intervals"
@@ -76,8 +161,12 @@ def verify_live(build, version):
     while time.monotonic() < deadline:
         try:
             with urlopen(URL + "?v=" + version, timeout=15) as response:
-                if f'<base href="./{base}">'.encode() not in response.read():
+                html = response.read()
+                if f'<base href="./{base}">'.encode() not in html or b"retry-release" not in html:
                     raise ValueError("the previous version is still being served")
+            with urlopen(URL + "build.txt?v=" + version, timeout=15) as response:
+                if response.read().strip() != version.encode():
+                    raise ValueError("the release marker still points to a different version")
             with urlopen(URL + base + "index.pck", timeout=30) as response:
                 if hashlib.sha256(response.read()).digest() != pack_hash:
                     raise ValueError("the deployed Godot pack differs from the export")
