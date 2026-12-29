@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 	<head>
-	<base href="./builds/5ea085c5572e6c1b/">
+	<base href="./builds/52b68d0683581f0c/">
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<title>指板相對音程 · Fret Relations</title>
@@ -110,9 +110,9 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":9209528,"index.wasm":37695054},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":9220604,"index.wasm":37695054},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
-const engine = new Engine(GODOT_CONFIG);
+
 
 (function () {
 	const statusOverlay = document.getElementById('status');
@@ -158,10 +158,60 @@ const engine = new Engine(GODOT_CONFIG);
 			setStatusNotice('An unknown error occurred.');
 		}
 		setStatusMode('notice');
+        document.getElementById('status-splash')?.remove();
+        statusOverlay.style.background = '#171e1b';
+        statusNotice.style.cssText = 'display:block;background:#eeeee6;color:#242821;' +
+            'border:0;padding:24px;overflow-wrap:anywhere;line-height:1.6';
+        const title = document.createElement('strong');
+        title.style.display = 'block';
+        title.textContent = '指板載入失敗';
+        statusNotice.prepend(title);
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.id = 'retry-release';
+        retry.textContent = '重新載入最新版';
+        retry.style.cssText = 'background:#f07845;color:#171e1b;border:0;border-radius:5px;' +
+            'min-height:44px;padding:0 20px;margin-top:12px;font:600 16px system-ui;cursor:pointer';
+        const hint = document.createElement('div');
+        hint.setAttribute('role', 'status');
+        statusNotice.append(retry, hint);
+        retry.onclick = async () => {
+            retry.disabled = true;
+            hint.textContent = '正在確認最新版本…';
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10000);
+            try {
+                const page = new URL(window.location.href);
+                const response = await fetch(new URL('build.txt', page), {
+                    cache: 'no-store', signal: controller.signal,
+                });
+                const version = (await response.text()).trim();
+                if (!response.ok || !/^[a-f0-9]{16}$/.test(version)) throw new Error();
+                page.searchParams.set('v', version);
+                page.searchParams.set('retry', Date.now());
+                window.location.replace(page.href);
+            } catch {
+                hint.textContent = '暫時無法取得最新版，請確認網路後再試。';
+                retry.disabled = false;
+            } finally {
+                clearTimeout(timer);
+            }
+        };
+
 		initializing = false;
 	}
 
-	const missing = Engine.getMissingFeatures({
+	if (typeof Engine === 'undefined') {
+            displayFailureNotice('無法載入指板程式（index.js）。');
+            return;
+        }
+        const engine = new Engine(GODOT_CONFIG);
+        function startGame(options) {
+            const exe = GODOT_CONFIG.executable;
+            return Engine.load(exe, GODOT_CONFIG.fileSizes[exe + '.wasm'])
+                .then(() => engine.startGame(options));
+        }
+        const missing = Engine.getMissingFeatures({
 		threads: GODOT_THREADS_ENABLED,
 	});
 
@@ -198,7 +248,7 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 	} else {
 		setStatusMode('progress');
-		engine.startGame({
+		startGame({
 			'onProgress': function (current, total) {
 				if (current > 0 && total > 0) {
 					statusProgress.value = current;
