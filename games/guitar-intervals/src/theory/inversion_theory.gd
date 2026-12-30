@@ -94,6 +94,20 @@ static func span_voicings(chord_index: int, root_pc: int, inversion: int, count:
 	return _find_voicings(chord_index, root_pc, inversion, count, first_string, false)
 
 
+## A playable ascending root, third and fifth. Both the guided lesson and
+## video arpeggios need the actual intervals above the root, not just classes.
+static func ascending_triad(kind: int, root_pc: int, first_string: int) -> Array:
+	if kind not in [0, 1]:
+		return []
+	for candidate in span_voicings(kind, root_pc, 0, 3, first_string):
+		var bass := Theory.midi(candidate[0])
+		var third := Theory.midi(candidate[1])
+		var fifth := Theory.midi(candidate[2])
+		if third - bass == definition(kind).full_tones[1] and fifth - bass == 7:
+			return candidate
+	return []
+
+
 static func _find_voicings(chord_index: int, root_pc: int, inversion: int, count: int, first_string: int, first_only: bool) -> Array[Array]:
 	var shapes: Array[Array] = []
 	var rows := span_rows(count, first_string)

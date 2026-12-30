@@ -47,6 +47,7 @@ var single_bank_height := 300.0
 var window_enabled := false # One row: the whole neck when it fits, otherwise the frets around window_focus.
 var window_focus: Array = [] # Positions that stay in view.
 var window_center := 0 # A fret chosen on the overview; zero follows window_focus.
+var max_window_frets := Theory.LAST_FRET # A lesson can keep the comparison in one small area.
 
 
 func _ready() -> void:
@@ -112,7 +113,7 @@ func shows_whole_neck() -> bool:
 
 func _fit_window() -> Vector2i:
 	var space := size.x - _nut_x() - RIGHT_MARGIN
-	if space / Theory.LAST_FRET >= MIN_FRET_WIDTH:
+	if max_window_frets == Theory.LAST_FRET and space / Theory.LAST_FRET >= MIN_FRET_WIDTH:
 		return Vector2i(1, Theory.LAST_FRET)
 	var low := Theory.LAST_FRET + 1
 	var high := 0
@@ -127,7 +128,7 @@ func _fit_window() -> Vector2i:
 		low = 1
 		high = 1
 	var following := window_center <= 0
-	var count := clampi(maxi(floori(space / WINDOW_FRET_WIDTH), WINDOW_MIN_FRETS), 1, Theory.LAST_FRET)
+	var count := clampi(floori(space / WINDOW_FRET_WIDTH), WINDOW_MIN_FRETS, max_window_frets)
 	# A grip with open strings stays beside the nut.
 	if following and open:
 		return Vector2i(1, maxi(count, high))
@@ -398,9 +399,10 @@ func _draw_notes() -> void:
 			_text(center + Vector2(0, _scaled(4.5)), label, ink, _scaled(12 if label.length() > 2 else 14), true)
 	if Theory.is_position_valid(listening_target):
 		draw_arc(cell_center(listening_target), radius + 2, 0, TAU, 48, GOLD, 1.5, true)
+	var ring := minf(radius + 5.0, _row_height() * 0.5 - 1.5)
 	for position in sounding:
 		if cell_center(position).x >= 0:
-			draw_arc(cell_center(position), radius + 5, 0, TAU, 48, INK, 2.0, true)
+			draw_arc(cell_center(position), ring, 0, TAU, 48, INK, 2.0, true)
 
 
 func _draw_finger_labels() -> void:

@@ -10,7 +10,8 @@ const ExercisePanel = preload("res://src/ui/exercise_panel.gd")
 const VoiceQuiz = preload("res://src/voice/voice_quiz.gd")
 const InversionPractice = preload("res://src/trainer/inversion_practice.gd")
 const TutorialPractice = preload("res://src/trainer/tutorial_practice.gd")
-const MODE_TITLES := ["查音程", "雙音練習", "和弦補音", "指板讀譜", "查和弦", "教學連結"]
+const GuidedLesson = preload("res://src/trainer/guided_lesson.gd")
+const MODE_TITLES := ["查音程", "雙音練習", "和弦補音", "指板讀譜", "查和弦", "教學連結", "引導學習"]
 const MINT := P.SUCCESS
 const GOLD := P.TARGET
 const BLUE := P.FIFTH
@@ -56,6 +57,7 @@ var practice_tabs: HFlowContainer
 var page_scroll: ScrollContainer
 var page_margins: MarginContainer
 var header: BoxContainer
+var tabs: HBoxContainer
 var tuning: Label
 var scope_note: Label
 var lookup_actions: HFlowContainer
@@ -95,6 +97,7 @@ var instrument_body: BoxContainer
 var volume_value: Label
 var voice_quiz: Control
 var tutorial_practice: Control
+var guided_lesson: Control
 var inversion_practice: Control
 var interval_panels: Array[Control] = []
 var last_click_position := Vector2i(-1, -1)
@@ -116,8 +119,8 @@ func _ready() -> void:
 		board.sounding.clear()
 		board.queue_redraw()
 	)
-	var open_lesson := OS.has_feature("web") and str(JavaScriptBridge.get_interface("window").location.hash) == "#lesson"
-	_set_mode(5 if open_lesson else 4)
+	var fragment := str(JavaScriptBridge.get_interface("window").location.hash) if OS.has_feature("web") else ""
+	_set_mode({"#lesson": 5, "#guide": 6}.get(fragment, 4))
 
 
 func _label(value: String, font_size: int = 16, color: Color = P.INK) -> Label:
@@ -259,7 +262,7 @@ func _build_ui() -> void:
 	header = BoxContainer.new()
 	header.add_theme_constant_override("separation", 10)
 	content.add_child(header)
-	var tabs := _row(header, 8)
+	tabs = _row(header, 8)
 	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sound_controls := _row(header, 8)
 	sound_controls.alignment = BoxContainer.ALIGNMENT_END
@@ -293,10 +296,10 @@ func _build_ui() -> void:
 	practice_tabs.add_theme_constant_override("h_separation", 8)
 	content.add_child(practice_tabs)
 	mode_buttons.resize(MODE_TITLES.size())
-	for index in [4, 0, 5, 1, 2, 3]:
+	for index in [4, 0, 6, 5, 1, 2, 3]:
 		var button := _button(MODE_TITLES[index], _navigate.bind(index))
 		button.toggle_mode = true
-		if index in [4, 0, 5]:
+		if index in [4, 0, 6, 5]:
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			tabs.add_child(button)
 		else:
@@ -306,6 +309,12 @@ func _build_ui() -> void:
 	practice_nav_button.toggle_mode = true
 	practice_nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.add_child(practice_nav_button)
+	for tab: Button in tabs.get_children():
+		for state in ["normal", "hover", "pressed", "hover_pressed"]:
+			var style := tab.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+			style.content_margin_left = 4
+			style.content_margin_right = 4
+			tab.add_theme_stylebox_override(state, style)
 	var toolbar := HFlowContainer.new()
 	toolbar.add_theme_constant_override("h_separation", 12)
 	content.add_child(toolbar)
@@ -464,6 +473,12 @@ func _build_ui() -> void:
 	tutorial_practice.tone_player = tone_player
 	tutorial_practice.mono_font = mono_font
 	content.add_child(tutorial_practice)
+	guided_lesson = GuidedLesson.new()
+	guided_lesson.tone_player = tone_player
+	guided_lesson.mono_font = mono_font
+	content.add_child(guided_lesson)
+	mute_button.pressed.connect(guided_lesson.update_audio_state)
+	volume_slider.value_changed.connect(guided_lesson.update_audio_state.unbind(1))
 	resized.connect(_update_instrument_layout)
 	_update_instrument_layout()
 
@@ -473,8 +488,11 @@ func _update_instrument_layout() -> void:
 		instrument_body.vertical = size.x < 1180.0
 		header.vertical = size.x < 720
 		tuning.visible = size.x >= 900
-		mode_buttons[5].text = "教學" if size.x < 390 else MODE_TITLES[5]
-		mode_buttons[5].accessibility_name = MODE_TITLES[5]
+		tabs.add_theme_constant_override("separation", 4 if size.x < 480 else 8)
+		for index in [4, 0, 6, 5]:
+			var compact := {4: "和弦", 0: "音程", 6: "引導", 5: "影片"}
+			mode_buttons[index].text = compact[index] if size.x < 420 else MODE_TITLES[index]
+			mode_buttons[index].accessibility_name = MODE_TITLES[index]
 		var margin := 6 if size.x < 650 else 16
 		for edge in ["left", "right", "top", "bottom"]:
 			page_margins.add_theme_constant_override("margin_" + edge, margin)
@@ -548,6 +566,7 @@ func _set_mode(value: int) -> void:
 	if mode == 4:
 		inversion_practice.return_to_lookup()
 	tutorial_practice.set_active(mode == 5)
+	guided_lesson.set_active(mode == 6)
 	practice_tabs.visible = mode in [1, 2, 3]
 	practice_nav_button.set_pressed_no_signal(practice_tabs.visible)
 	if practice_tabs.visible:

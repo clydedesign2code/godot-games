@@ -108,7 +108,7 @@ func _preview(config: Dictionary) -> void:
 		return
 	_stop()
 	if config.mode == "arpeggio":
-		shape = _ascending_shape(config.kind, config.root, config.first)
+		shape = Chords.ascending_triad(config.kind, config.root, config.first)
 		_listen()
 		return
 	var candidates := Chords.span_voicings(config.kind, config.root, config.inversion, config.count, config.first)
@@ -154,23 +154,13 @@ func _load_question() -> void:
 	var root_pc := (int(playing.root) + question_index / 4 * 7) % 12
 	var topic: int = playing.kind
 	names = Chords.note_names(topic, root_pc)
-	shape = _ascending_shape(topic, root_pc, first)
+	shape = Chords.ascending_triad(topic, root_pc, first)
 	board.active_rows.assign(Chords.span_rows(3, first))
 	board.focus_voicing(shape)
 	board.markers.clear()
 	board.queue_redraw()
 	question.text = "%s%s · %d–%d 弦" % [names[0], TOPICS[topic], first, first + 2]
 	_prompt()
-
-
-static func _ascending_shape(topic: int, root_pc: int, first: int) -> Array:
-	for candidate in Chords.span_voicings(topic, root_pc, 0, 3, first):
-		var bass := Theory.midi(candidate[0])
-		var third := Theory.midi(candidate[1])
-		var fifth := Theory.midi(candidate[2])
-		if third - bass == Chords.definition(topic).full_tones[1] and fifth - bass == 7:
-			return candidate
-	return []
 
 
 func _prompt() -> void:
