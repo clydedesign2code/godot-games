@@ -1,0 +1,6 @@
+# Local exports and standalone builds
+/*.mp4
+/*.zip
+/*-Study.html
+/macOS/*.app/
+/macOS/*.dmg

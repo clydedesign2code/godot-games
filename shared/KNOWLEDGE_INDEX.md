@@ -11,6 +11,8 @@
 
 | 工作主題／何時讀 | 文件 | 狀態 |
 | --- | --- | --- |
+| 3D 逐面上色、乾掃、毛筆、筆寬與噴濺 | [墨點庭院](painted-surfaces/README.md) · [實測與重拍](painted-surfaces/verification.md) | 選用模組，Godot 4.6.2，執行需同步私人子模組，2026-12-30 |
+| 在探索機關裡比較拂灰和起輪筆勢 | [歸渡操作](painted-surfaces/study/README.md) · [同機位開關](painted-surfaces/docs/VISUAL_POLISH.md) | 已驗八種方位，待真人試玩，2026-12-30 |
 | 自訂鏡位、沿路漸變、F1 編輯及跨遊戲更新 | [安裝、操作與範例](AREA_CAMERA.md) · [共用模組](addons/area_camera/) · [同步工具](sync_area_camera.py) | Godot 4.6.2 已在乾淨專案驗證，2026-12-23 |
 | 遊戲需用八音輪選音、連奏或接收音高事件 | [接入與試用說明](NOTE_WHEEL.md) · [共用元件](addons/note_wheel/) | Godot 4.6.2 已驗證，2026-12-09 |
 | 建立新 Godot 遊戲／原型、設定鍵盤與手把按鈕、加入玩法設定與存讀檔 | [新遊戲範本（內建選單）](templates/game-with-menu/project.godot) · [建立與擴充說明](GAME_MENU.md) · [共用元件](addons/game_menu/) | 所有遊戲與獨立原型，2026-12-05 |
