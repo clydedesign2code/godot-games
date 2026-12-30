@@ -4,7 +4,14 @@ extends SceneTree
 const Trainer = preload("res://src/trainer/trainer.tscn")
 const Theory = preload("res://src/theory/fretboard_theory.gd")
 const Chords = preload("res://src/theory/inversion_theory.gd")
+const Palette = preload("res://src/ui/instrument_theme.gd")
 const C_FRETS = [[5,5,3], [10,9,8], [3,2,0], [8,7,5]]
+const C_INVERSIONS = [
+	[[5,5,3], [9,8,8], [12,13,12]],
+	[[10,9,8], [14,12,13], [5,5,5]],
+	[[3,2,0], [7,5,5], [10,10,9]],
+	[[8,7,5], [12,10,10], [15,15,14]],
+]
 var app: Control
 var page: Control
 var checks := 0
@@ -17,7 +24,7 @@ func _initialize() -> void:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--capture-dir="):
 			capture_dir = argument.trim_prefix("--capture-dir=")
-	create_timer(75).timeout.connect(func() -> void:
+	create_timer(120).timeout.connect(func() -> void:
 		push_error("Guided lesson timed out")
 		quit(2)
 	)
@@ -75,6 +82,21 @@ func check_pitch_model() -> void:
 					var expected := Vector2i(first + 1 - degree, C_FRETS[first-1][degree] + pc - (kind if degree == 1 else 0))
 					expect(grip[degree] == expected, "Exact teaching grip %s, expected %s" % [grip, expected])
 					expect(Theory.midi(grip[degree]) == bass + [0,4-kind,7][degree], "Ascending intervals with real register")
+	for first in range(1,5):
+		for kind in 2:
+			var cycle := Chords.triad_cycle(kind, 0, first)
+			expect(cycle.size() == 3, "All three inversions on group %d" % first)
+			for index in cycle.size():
+				var grip: Array = cycle[index]
+				for voice in 3:
+					var role := (index + voice) % 3
+					var fret: int = C_INVERSIONS[first-1][index][voice] - (kind if role == 1 else 0)
+					expect(grip[voice] == Vector2i(first + 1 - voice, fret), "Exact inversion fret %s at %s / %s / %s" % [grip, first, kind, index])
+					expect(Theory.midi(grip[voice]) % 12 == [0,4-kind,7][role], "Rotated chord degrees in ascending order")
+					if voice > 0:
+						expect(Theory.midi(grip[voice]) > Theory.midi(grip[voice-1]), "Actual lowest pitch comes first")
+	for invalid: Array in [[4,0,1],[0,0,0],[1,0,5],[0,12,1]]:
+		expect(Chords.triad_cycle(invalid[0], invalid[1], invalid[2]).is_empty(), "Invalid cycle %s" % [invalid])
 
 
 func screen_check(size: Vector2i) -> void:
@@ -83,7 +105,7 @@ func screen_check(size: Vector2i) -> void:
 	await frames(9)
 	var view := root.get_visible_rect()
 	var visible_keys: Array = [app.mute_button, app.practice_nav_button, page.together, page.in_order, page.forward, page.board]
-	visible_keys.append_array(page.stage_buttons + page.quality_buttons + page.group_buttons + page.tones)
+	visible_keys.append_array(page.lesson_buttons + page.stage_buttons + page.quality_buttons + page.group_buttons + page.tones)
 	visible_keys.append_array([page.fingers, page.reveal, app.mode_buttons[0], app.mode_buttons[4], app.mode_buttons[5], app.mode_buttons[6]])
 	for stage in 3:
 		page._set_step(stage)
@@ -118,6 +140,139 @@ func screen_check(size: Vector2i) -> void:
 		if stage == 0:
 			print("Layout ",size," board ",page.board.get_global_rect()," last key ",page.forward.get_global_rect())
 			await picture("dyad-%dx%d" % [size.x,size.y])
+	page.select_lesson(1)
+	await frames()
+	visible_keys.append_array([page.compare_bass, page.compare_chords])
+	var reference := page.board.get_global_rect() as Rect2
+	var window := page.board.first_fret as int
+	if size.x >= 744:
+		expect(window == 1, "Start at the nut for 123 at %s" % size)
+	for index in 3:
+		page._select_stage(index)
+		await frames()
+		if size.x >= 720:
+			expect(page.board.get_global_rect() == reference and page.board.first_fret == window, "Stable comparison window at %s" % size)
+		for key: Control in visible_keys:
+			if not key.is_visible_in_tree():
+				continue
+			var rect := key.get_global_rect()
+			expect(rect.position.x >= 0 and rect.end.x <= view.size.x, "Inversion overflow at %s %s %s" % [size, key, rect])
+			expect(rect.size.x >= 44 and rect.size.y >= 44, "Inversion touch target at %s %s" % [size, key])
+			if size.x >= 720 or (size.y >= 780 and size.x >= 360):
+				expect(rect.end.y <= view.size.y, "%s below fold in lesson 2 %s %s" % [size, key, rect])
+		for pos: Vector2i in page.shape:
+			expect(pos == page.board._position_at(page.board.cell_center(pos)), "Can tap each inversion note at %s" % size)
+		if index == 1:
+			await picture("first-%dx%d" % [size.x,size.y])
+			var bounds := page.board.get_global_rect() as Rect2
+			page._set_kind(1)
+			await frames(7)
+			if size.x <= 360:
+				await picture("minor-first-%dx%d" % [size.x,size.y])
+			expect(page.together.get_global_rect().end.x <= size.x, "Minor slash chord fits at %s" % size)
+			expect(page.board.get_global_rect() == bounds, "Slash chord holds board still at %s: %s vs %s" % [size,bounds,page.board.get_global_rect()])
+			for key: Control in visible_keys:
+				if key.is_visible_in_tree():
+					expect(key.get_global_rect().end.x <= size.x, "Minor chord overflow at %s %s" % [size,key])
+			page._set_kind(0)
+			await frames()
+		if size in [Vector2i(744,1040), Vector2i(390,844), Vector2i(320,680)]:
+			for group in range(1,5):
+				page._set_group(group)
+				await frames(2)
+				var c: Vector2 = page.board.cell_center(page.board.root)
+				var fifth_index := 2 - index
+				var g: Vector2 = page.board.cell_center(page.shape[fifth_index])
+				page._set_kind(1)
+				await frames(2)
+				expect(c == page.board.cell_center(page.board.root) and g == page.board.cell_center(page.shape[fifth_index]), "Switching C to Cm keeps C and G still at %s, group %d, inversion %d" % [size,group,index])
+				if size.x == 390 and group == 1 and index == 0:
+					await picture("minor-root-phone")
+				for pos: Vector2i in page.shape:
+					expect(page.board._position_at(page.board.cell_center(pos)) == pos, "Minor grip in view at %s" % size)
+				page._set_kind(0)
+			page._set_group(1)
+			await frames(2)
+	page.select_lesson(0)
+	await frames()
+
+
+func check_inversions() -> void:
+	pitches.clear()
+	await tap(page.lesson_buttons[1])
+	expect(page.lesson == 1 and page.inversion == 0 and pitches.is_empty(), "Lesson 2 opens silently at C")
+	expect(page.fingers.visible and not page.reveal.visible and not page.forward.visible, "Inversion tools only")
+	for first in range(1,5):
+		await tap(page.group_buttons[first-1])
+		for kind in 2:
+			await tap(page.quality_buttons[kind])
+			var names := ["C","E" if kind == 0 else "E♭","G"]
+			var degrees := ["R","3" if kind == 0 else "m3","5"]
+			for index in 3:
+				await tap(page.stage_buttons[index])
+				var symbol: String = [["C","C/E","C/G"],["Cm","Cm/E♭","Cm/G"]][kind][index]
+				expect(page.identity.text.begins_with(symbol + " ") and page.stage_buttons[index].button_pressed, "Correct symbol " + symbol)
+				expect(page.board.bass_position == page.shape[0] and page.board.note_labels[page.board.root] == "C", "Bass badge is independent of root")
+				var expected: Array[int] = []
+				for voice in 3:
+					var role := (index + voice) % 3
+					var position: Vector2i = page.shape[voice]
+					var fret: int = C_INVERSIONS[first-1][index][voice] - (kind if role == 1 else 0)
+					expected.append(Theory.OPEN_MIDI[first+1-voice] + fret)
+					expect(page.board.note_labels[position] == names[role] and page.board.secondary_labels[position] == degrees[role], "Root-relative spelling " + symbol)
+					expect(page.board.markers[position].color == [Palette.ROOT, Palette.TARGET, Palette.FIFTH][role], "Preserve role colors " + symbol)
+					expect(page.tone_names[voice].text.ends_with(names[role]), "Role strip ordered low to high")
+				expect(pitches.back() == expected and page.board.sounding == page.shape, "Actual voicing for %s / %s" % [first,symbol])
+				if first == 2 and index == 2:
+					expect(page.tip.text.contains("降低八度"), "Explain why 234 uses a lower G")
+	await tap(page.group_buttons[0])
+	await tap(page.quality_buttons[0])
+	await tap(page.stage_buttons[1])
+	await tap(page.fingers)
+	expect(page.board.finger_labels.size() == 3, "Finger suggestions can accompany the bass badge")
+	await picture("ce-fingers")
+	await tap(page.fingers)
+	await tap(page.tones[0])
+	expect(pitches.back() == [64], "Solo first inversion bass")
+	await pick(page.board.root)
+	expect(pitches.back() == [72], "Tap high C, still a root")
+	pitches.clear()
+	await tap(page.in_order)
+	await create_timer(1.25).timeout
+	expect(pitches == [[64],[67],[72]], "Ascending C/E arpeggio")
+	pitches.clear()
+	await tap(page.compare_bass)
+	expect(page.inversion == 0 and page.board.sounding == [page.shape[0]], "Bass-only comparison starts on C")
+	await create_timer(2.90).timeout
+	expect(pitches == [[60],[64],[67]] and page.inversion == 2, "All three isolated bass notes")
+	pitches.clear()
+	await tap(page.compare_chords)
+	await create_timer(1.50).timeout
+	expect(page.inversion == 1 and page.compare_chords.text == "停止", "First inversion indicated during playback")
+	await picture("compare-chords")
+	await create_timer(3.0).timeout
+	expect(pitches == [[60,64,67],[64,67,72],[67,72,76]] and page.inversion == 2, "A complete C, C/E, C/G pass")
+	expect(page.comparing == 0 and page.compare_chords.text == "比較和弦", "Comparison ends and stays on C/G")
+	await tap(page.compare_chords)
+	await tap(page.compare_chords)
+	expect(page.comparing == 0 and page.sequence.is_stopped() and app.tone_player.current_notes.is_empty(), "Cancel a pass by tapping again")
+	await tap(page.compare_chords)
+	await tap(page.stage_buttons[2])
+	expect(page.sequence.is_stopped() and pitches.back() == [67,72,76], "Jump to C/G during a comparison")
+	await tap(page.compare_bass)
+	await tap(page.group_buttons[2])
+	expect(page.sequence.is_stopped() and pitches.back() == [48,52,55], "Switch string group during a comparison")
+	await tap(page.compare_bass)
+	await tap(app.mute_button)
+	await tap(page.compare_chords)
+	expect(page.comparing == 0 and page.sequence.is_stopped() and page.tip.text.contains("靜音"), "No comparison while muted")
+	await tap(app.mute_button)
+	await tap(page.group_buttons[0])
+	await tap(page.compare_chords)
+	await tap(page.lesson_buttons[0])
+	var count := pitches.size()
+	await create_timer(1.43).timeout
+	expect(page.lesson == 0 and page.step == 0 and page.board.bass_position == Vector2i(-1,-1) and pitches.size() == count, "Return to lesson 1 with no stale playback or badge")
 
 
 func _run() -> void:
@@ -217,6 +372,7 @@ func _run() -> void:
 	expect(not page.visible and page.sequence.is_stopped() and app.tone_player.current_notes.is_empty() and app.tutorial_practice.visible, "Existing video lesson still separate and no stale tones")
 	await tap(app.mode_buttons[6])
 	await tap(page.fingers)
+	await check_inversions()
 	for dimensions in [Vector2i(1360,900),Vector2i(1180,688),Vector2i(1024,683),Vector2i(1024,650),Vector2i(1024,768),Vector2i(900,760),Vector2i(768,1024),Vector2i(744,1040),Vector2i(820,1048),Vector2i(720,700),Vector2i(420,820),Vector2i(390,844),Vector2i(360,780),Vector2i(320,680),Vector2i(768,1024)]:
 		await screen_check(dimensions)
 	await tap(app.mode_buttons[4])

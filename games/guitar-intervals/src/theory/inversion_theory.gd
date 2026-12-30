@@ -108,6 +108,34 @@ static func ascending_triad(kind: int, root_pc: int, first_string: int) -> Array
 	return []
 
 
+## Keep the two upper notes sounding at the same pitches when moving the
+## bass up an octave. If that grip exceeds the neck, use its lower octave.
+static func triad_cycle(kind: int, root_pc: int, first_string: int) -> Array[Array]:
+	var cycle: Array[Array] = []
+	var original := ascending_triad(kind, root_pc, first_string)
+	if original.is_empty():
+		return []
+	cycle.append(original)
+	for inversion in [1, 2]:
+		var target := Theory.midi(original[inversion])
+		var chosen: Array = []
+		for grip in span_voicings(kind, root_pc, inversion, 3, first_string):
+			var low := Theory.midi(grip[0])
+			var middle := Theory.midi(grip[1])
+			var high := Theory.midi(grip[2])
+			if not (low < middle and middle < high and high - low < 12):
+				continue
+			if low == target:
+				chosen = grip
+				break
+			if low == target - 12:
+				chosen = grip
+		if chosen.is_empty():
+			return []
+		cycle.append(chosen)
+	return cycle
+
+
 static func _find_voicings(chord_index: int, root_pc: int, inversion: int, count: int, first_string: int, first_only: bool) -> Array[Array]:
 	var shapes: Array[Array] = []
 	var rows := span_rows(count, first_string)

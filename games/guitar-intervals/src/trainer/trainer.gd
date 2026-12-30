@@ -120,7 +120,9 @@ func _ready() -> void:
 		board.queue_redraw()
 	)
 	var fragment := str(JavaScriptBridge.get_interface("window").location.hash) if OS.has_feature("web") else ""
-	_set_mode({"#lesson": 5, "#guide": 6}.get(fragment, 4))
+	if fragment == "#inversions":
+		guided_lesson.select_lesson(GuidedLesson.Lesson.INVERSIONS)
+	_set_mode({"#lesson": 5, "#guide": 6, "#inversions": 6}.get(fragment, 4))
 
 
 func _label(value: String, font_size: int = 16, color: Color = P.INK) -> Label:

@@ -2,7 +2,7 @@
 
 獨立的 Godot 4.6 吉他指板學習原型。可從任意根音查音程、補和弦音，也可在指定弦組上練三和弦與完整七和弦的原位和轉位。
 
-[入門教學設計 · 從根音長出三和弦](docs/LEARNING_PATH.md) 包含第一堂課、換弦與轉位練習、研究依據和判題建議。
+[入門教學設計 · 從根音長出三和弦](docs/LEARNING_PATH.md) 包含兩堂引導課、換弦練習、研究依據和判題建議。
 
 **[開啟網頁版原型](https://clydedesign2code.github.io/godot-games/guitar-intervals/)**。首頁顯示高音 123 弦上的 C 大三和弦。點音可試聽，選「查音程」可探索根音附近的位置。從查閱按「用這個練習」才進入作答。獨立練習入口也可進入雙音、和弦補音與讀譜。網頁讀譜可輸入音名或固定唱名，原生 macOS 版另支援麥克風口說。
 
@@ -15,6 +15,18 @@
 3. **換成 D**。先聽，再試著從根音找三度和五度，順序不限。點錯會就地提示。可按「看位置」或「再找一次」，沒有計分或限時。
 
 隨時可換 123、234、345、456 弦或直接切換步驟。弦組表示準備彈三和弦的三條弦，第一步只用較粗的兩條。123 和 234 音高相同，345 和 456 都低一個八度。換弦或換三度會自動試聽。
+
+## [引導學習 · 第 2 課，聽 C、C/E、C/G](https://clydedesign2code.github.io/godot-games/guitar-intervals/#inversions)
+
+先選 123 弦。按「比較低音」聽單音 C → E → G，再按「比較和弦」聽三種按法依序合奏。三種都用 C、E、G，橘色的根音始終是 C。「低音」標籤跟著最低音移動，斜線後面就是它的音名。
+
+| 按法 | 從低到高 | 第 3、2、1 弦品位 |
+|---|---|---|
+| C 原位 | C、E、G | 5、5、3 |
+| C/E 第一轉位 | E、G、C | 9、8、8 |
+| C/G 第二轉位 | G、C、E | 12、13、12 |
+
+點上方和弦可單獨重聽。用「逐音聽」拆開當前和弦，或點指板和下方音名聽某個音。選 Cm 會將 E 降一品，試著找出 Cm/E♭ 的最低音。四組弦都可切換。234 弦的第二轉位採低一個八度的按法，三個音都在第 15 品以內。
 
 ## 從教學影片建立練習
 
@@ -66,7 +78,7 @@ GODOT_BIN=/Applications/Godot.app/Contents/MacOS/Godot python3 games/guitar-inte
 
 Web 預設的 `export_files` 是手動列出的清單，因為匯出不會追 GDScript 的 `preload`。在 `src/` 新增腳本或場景時，要一併加進 `export_presets.cfg`；漏列時匯出不會報錯，但瀏覽器載入會失敗。`tools/build_web.sh` 會先比對 `src/` 與清單，漏列就停下來並指出檔案。發布前請在本機瀏覽器開一次匯出的版本，確認 console 沒有錯誤。
 
-若載入新入口時找不到 JS、PCK 或 WASM，可按「重新載入最新版」。網頁會確認最新版本後重新開啟並保留 `#guide` 或 `#lesson`。離線時會留在原頁，方便恢復網路後重試。已經快取的舊入口需要先重新開啟一次。
+若載入新入口時找不到 JS、PCK 或 WASM，可按「重新載入最新版」。網頁會確認最新版本後重新開啟並保留 `#guide`、`#inversions` 或 `#lesson`。離線時會留在原頁，方便恢復網路後重試。已經快取的舊入口需要先重新開啟一次。
 
 ## 查閱與練習
 
@@ -78,7 +90,7 @@ Web 預設的 `export_files` 是手動列出的清單，因為匯出不會追 GD
 | 口說讀譜 | 隨機亮起一個不帶音名的圓點；按「開始口說」說出音名或固定唱名，也可輸入答案 | 看位置直接讀出音名 |
 | 查和弦與弦組練習 | 選三、四或五條弦，再點小圖指定連續弦組。可直接試聽或遮住位置，亦可用同一組設定開始作答 | 比較同一和弦在不同弦組、轉位與把位的按法 |
 | 教學連結 | 貼上影片網址或補充段落，修改建議並試聽 | 把影片提到的琶音或和弦轉位放到指定弦組上練 |
-| 引導學習 | 用同一組弦從雙音加到三和弦，再移到 D 找音 | 從根音推導三度與五度的位置，連結指法和聽感 |
+| 引導學習 | 從雙音加到三和弦，移到 D 找音，再聽 C、C/E、C/G | 從根音推導三度與五度，辨認轉位中不變的根音與改變的最低音 |
 
 根音欄顯示音名與弦品，例如 `F♯ · 6 弦 2 品`，不以空弦 E 代稱目前按出的音。**音程查閱**的 12 種音程按鍵可複選，所選項目會持續亮起，再點一次可各別取消，至少保留一項。iPad 與手機的窄版查閱畫面把音程鍵固定在底部，捲到高把位後也能邊選邊看。查閱會同時標示所有所選音程的位置與符號；例如選大三度、五度、六度，C 根音會同時顯示 E、G、A 的位置。點亮起的指板位置可切換與根音一起播放的雙音，不將整個音程集合自動當成和弦播放。
 
@@ -181,7 +193,8 @@ bash games/guitar-intervals/tools/build_voice_macos.sh
 src/theory/fretboard_theory.gd  # 純音高、音程、拼寫、範圍、完整和弦及三音配置計算
 src/fretboard/fretboard.gd      # 指板繪製、懸停、位置命中與點選訊號；查和弦用的單排品格視窗
 src/fretboard/neck_overview.gd  # 整條琴頸的細長總覽：標出指板顯示的範圍與目前指法，點選換位置
-src/trainer/trainer.gd         # 五種模式的入口、共用音量與查閱／補音作答
+src/trainer/trainer.gd         # 模式與網頁入口、共用音量與查閱／補音作答
+src/trainer/guided_lesson.gd   # 第一課雙音與三和弦、第二課低音與轉位比較
 src/trainer/inversion_practice.gd # 弦組與轉位選擇、按形、揭答與試聽
 src/theory/inversion_theory.gd # 固定弦組、實際低音與完整配置
 src/theory/guitar_fingering.gd # 依弦品推導參考左手指號
@@ -198,6 +211,7 @@ src/voice/native/             # 原生 Swift Speech + AVAudioEngine 與權限說
 tools/build_voice_macos.sh   # 本機建立與 ad-hoc 簽署語音元件
 tools/capture_chord_lookup.gd # 查和弦在電腦／橫放 iPad／直立 iPad 三種尺寸的畫面擷取，供改前改後對照
 tests/test_runner.gd          # 音樂模型與真實 viewport 點擊測試
+tests/test_guided_lesson.gd   # 兩課的弦品、轉位、播放順序、觸控與版面測試
 tests/test_voice.gd           # 雙命名判題、真實 UI、原生 IPC、取消／過期結果
 tests/test_voice_flow.gd      # 麥克風就緒／停止確認、按鈕顏色、音量與倒數
 tests/test_multiselect.gd     # 查閱複選、練習單選、模式選項隔離與判題／揭答

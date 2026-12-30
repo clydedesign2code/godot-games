@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_verify_group(false)
 	_verify_group(true)
 	_verify_interval_labels()
+	_verify_triad_cycles()
 	_verify_all_spans(FORMULAS, [1822, 4751, 10668])
 	_verify_all_spans(SIXTH_SUS_FORMULAS, [992, 2024, 4470])
 	_verify_degree_names()
@@ -46,6 +47,27 @@ func _initialize() -> void:
 		_check(Model.voicings(invalid[0], invalid[1], invalid[2]).is_empty(), "reject invalid exercise %s" % [invalid])
 	print("Inversion theory: %s checks, %s failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+
+func _verify_triad_cycles() -> void:
+	for root_pc in 12:
+		for kind in 2:
+			for first in range(1,5):
+				var cycle := Model.triad_cycle(kind, root_pc, first)
+				var label := "root %d, kind %d, strings starting at %d" % [root_pc, kind, first]
+				_check(cycle.size() == 3, "Complete close triad cycle for " + label)
+				for inversion in cycle.size():
+					var grip: Array = cycle[inversion]
+					_check(grip.size() == 3, "Exactly three notes for " + label)
+					for i in grip.size():
+						var pitch := Theory.midi(grip[i])
+						var role := (inversion + i) % 3
+						_check(grip[i].x == first + 1 - i and Theory.is_position_valid(grip[i]), "Correct string and fret for " + label)
+						_check((pitch - root_pc) % 12 == FORMULAS[kind][role], "Rotated voicing for " + label)
+						if i > 0:
+							_check(pitch > Theory.midi(grip[i-1]) and pitch - Theory.midi(grip[0]) < 12, "Close voicing for " + label)
+	for invalid: Array in [[2,0,1], [1,12,1], [0,0,0], [1,0,5]]:
+		_check(Model.triad_cycle(invalid[0], invalid[1], invalid[2]).is_empty(), "Reject invalid triad cycle %s" % [invalid])
 
 
 func _verify_degree_names() -> void:

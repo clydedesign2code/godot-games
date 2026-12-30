@@ -28,6 +28,7 @@ var sounding: Array[Vector2i] = []
 var named_positions: Array[Vector2i] = [] # Keep labels after the sound ends.
 var note_labels: Dictionary = {} # Primary label for each selected or revealed position.
 var finger_labels: Dictionary[Vector2i, String] = {}
+var bass_position := Vector2i(-1, -1) # Optional bass badge, independent of the root.
 var secondary_labels: Dictionary = {} # Optional second line inside the same circle.
 var active_rows: Array[int] = [] # Strings in the displayed chord or exercise.
 var audition_all_rows := false
@@ -48,6 +49,7 @@ var window_enabled := false # One row: the whole neck when it fits, otherwise th
 var window_focus: Array = [] # Positions that stay in view.
 var window_center := 0 # A fret chosen on the overview; zero follows window_focus.
 var max_window_frets := Theory.LAST_FRET # A lesson can keep the comparison in one small area.
+var prefer_nut := false # Anchor a comparison at fret 1 when each fret remains tappable.
 
 
 func _ready() -> void:
@@ -129,8 +131,9 @@ func _fit_window() -> Vector2i:
 		high = 1
 	var following := window_center <= 0
 	var count := clampi(floori(space / WINDOW_FRET_WIDTH), WINDOW_MIN_FRETS, max_window_frets)
-	# A grip with open strings stays beside the nut.
-	if following and open:
+	# Keep open strings visible. Otherwise only extend to the nut if there
+	# is still at least a 44 px touch target at every fret.
+	if following and (open or (prefer_nut and space >= high * 44.0)):
 		return Vector2i(1, maxi(count, high))
 	if following:
 		count = maxi(count, high - low + 1)
@@ -293,7 +296,7 @@ func _draw() -> void:
 		var first := first_fret + bank * columns
 		_draw_bank(first, mini(first + columns - 1, _last_fret()))
 	_draw_notes()
-	_draw_finger_labels()
+	_draw_note_badges()
 	_draw_position_feedback()
 
 
@@ -405,16 +408,20 @@ func _draw_notes() -> void:
 			draw_arc(cell_center(position), ring, 0, TAU, 48, INK, 2.0, true)
 
 
-func _draw_finger_labels() -> void:
+func _draw_note_badges() -> void:
 	var font := get_theme_font("font")
 	var radius := _dot_radius()
 	var font_size := 13 if radius < 21.0 else 15
 	var gap := radius + 6
-	for position: Vector2i in finger_labels:
+	var captions := finger_labels
+	if named_positions.has(bass_position):
+		captions = finger_labels.duplicate()
+		captions[bass_position] = "低音" + (" · " + finger_labels[bass_position] if finger_labels.has(bass_position) else "")
+	for position: Vector2i in captions:
 		var center := cell_center(position)
 		if center.x < 0:
 			continue
-		var caption := finger_labels[position]
+		var caption := captions[position]
 		var width := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 8
 		var badge := Rect2(center + Vector2(gap, -(font_size + 7) * 0.5), Vector2(width, font_size + 7))
 		# Each string has one grip note. Leave room for a second, auditioned note.
