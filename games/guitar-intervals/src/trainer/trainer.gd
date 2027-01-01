@@ -122,7 +122,9 @@ func _ready() -> void:
 	var fragment := str(JavaScriptBridge.get_interface("window").location.hash) if OS.has_feature("web") else ""
 	if fragment == "#inversions":
 		guided_lesson.select_lesson(GuidedLesson.Lesson.INVERSIONS)
-	_set_mode({"#lesson": 5, "#guide": 6, "#inversions": 6}.get(fragment, 4))
+	elif fragment == "#progressions":
+		guided_lesson.select_lesson(GuidedLesson.Lesson.PROGRESSIONS)
+	_set_mode({"#lesson": 5, "#guide": 6, "#inversions": 6, "#progressions": 6}.get(fragment, 4))
 
 
 func _label(value: String, font_size: int = 16, color: Color = P.INK) -> Label:

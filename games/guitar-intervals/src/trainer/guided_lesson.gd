@@ -3,6 +3,7 @@ extends VBoxContainer
 ## follow harmonic roles, so the root stays orange even when the bass changes.
 
 const Board = preload("res://src/fretboard/fretboard.gd")
+const Progressions = preload("res://src/trainer/progression_practice.gd")
 const Theory = preload("res://src/theory/fretboard_theory.gd")
 const Chords = preload("res://src/theory/inversion_theory.gd")
 const Fingering = preload("res://src/theory/guitar_fingering.gd")
@@ -11,17 +12,18 @@ const P = preload("res://src/ui/instrument_theme.gd")
 const FINGERS := ["", "食指", "中指", "無名指", "小指"]
 const COLORS := [P.ROOT, P.TARGET, P.FIFTH]
 const NONE := Vector2i(-1, -1)
-const LESSON_NAMES := ["雙音到三和弦", "三和弦轉位"]
+const LESSON_NAMES := ["雙音到三和弦", "三和弦轉位", "和弦進行"]
 const STEP_NAMES := ["聽雙音", "加五度", "換成 D"]
 const INVERSION_NAMES := ["原位", "第一轉位", "第二轉位"]
 const STACK_TITLE_BELOW := 375
-enum Lesson { BUILD, INVERSIONS }
+enum Lesson { BUILD, INVERSIONS, PROGRESSIONS }
 enum Step { DYAD, TRIAD, TRANSFER }
 enum Compare { OFF, BASS, CHORDS }
 
 var tone_player: Node
 var mono_font: Font
 var lesson := Lesson.BUILD
+var progression := Progressions.new()
 var step := Step.DYAD
 var inversion := 0
 var cycle: Array[Array] = []
@@ -54,6 +56,7 @@ var summary := BoxContainer.new()
 var identity := Label.new()
 var explanation := Label.new()
 var board := Board.new()
+var tone_strip := HBoxContainer.new()
 var tones: Array[Button] = []
 var tone_names: Array[Label] = []
 var locations: Array[Label] = []
@@ -79,6 +82,11 @@ func _ready() -> void:
 	_build_selectors()
 	_build_display()
 	_build_actions()
+	add_child(progression)
+	progression.setup(intro, settings, screen, self, _key, _accent)
+	progression.chord_selected.connect(_progression_chord)
+	progression.hints_changed.connect(_refresh)
+	progression.stop_requested.connect(_stop)
 	tone_player.playback_ended.connect(_on_playback_ended)
 	get_viewport().size_changed.connect(_layout)
 	resized.connect(_layout)
@@ -105,8 +113,8 @@ func _key(parent: Container, caption: String, action: Callable, group: ButtonGro
 	parent.add_child(key)
 	for state in ["normal", "hover", "pressed", "hover_pressed"]:
 		var style := key.get_theme_stylebox(state).duplicate() as StyleBoxFlat
-		style.content_margin_left = 5
-		style.content_margin_right = 5
+		style.content_margin_left = 1 if parent == steps else 5
+		style.content_margin_right = style.content_margin_left
 		key.add_theme_stylebox_override(state, style)
 	return key
 
@@ -194,7 +202,7 @@ func _build_display() -> void:
 	board.add_theme_font_override("font", mono_font)
 	board.note_pressed.connect(_tap)
 	screen.add_child(board)
-	var strip := HBoxContainer.new()
+	var strip := tone_strip
 	strip.add_theme_constant_override("separation", 6)
 	screen.add_child(strip)
 	for i in 3:
@@ -251,34 +259,45 @@ func _build_actions() -> void:
 	compare_chords.tooltip_text = "依序聽原位、第一轉位、第二轉位的三個和弦"
 
 
+func _usable_width() -> float:
+	var view := get_viewport_rect().size
+	return minf(size.x, view.x - (56 if view.x < 650 else 76))
+
+
 func _layout() -> void:
 	if not is_visible_in_tree():
 		return
 	var view := get_viewport_rect().size
-	var width := minf(size.x, view.x - (56 if view.x < 650 else 76))
+	var width := _usable_width()
 	var narrow := width < 560
 	var compact := width < 680
 	var short := view.y < 740 and not narrow
-	add_theme_constant_override("separation", 8 if short or narrow else 12)
-	intro.add_theme_constant_override("separation", 8 if narrow else 16)
-	lesson_keys.add_theme_constant_override("separation", 4 if narrow else 6)
-	steps.add_theme_constant_override("separation", 4 if narrow else 6)
+	var compact_progression := lesson == Lesson.PROGRESSIONS and narrow
+	add_theme_constant_override("separation", 4 if compact_progression else (8 if short or narrow else 12))
+	var gap := 1 if width < 330 else (4 if narrow else 6)
+	intro.add_theme_constant_override("separation", 2 if width < 330 else (8 if narrow else 16))
+	lesson_keys.add_theme_constant_override("separation", gap)
+	steps.add_theme_constant_override("separation", gap)
+	if lesson == Lesson.PROGRESSIONS:
+		progression.arrange(width, short)
 	_lesson_labels(width)
 	settings.vertical = narrow
-	settings.add_theme_constant_override("separation", 8 if narrow else 16)
+	settings.add_theme_constant_override("separation", 4 if compact_progression else (8 if narrow else 16))
 	region_label.visible = width >= 282
 	for key in quality_buttons:
 		key.custom_minimum_size.y = 44 if narrow else 52
 	# Keep the play keys next to the chord. Give the instruction its own
 	# line on phones so that moving the third never moves the fretboard.
-	var parent := screen if narrow else summary
+	var parent := screen if narrow and not compact_progression else summary
 	if explanation.get_parent() != parent:
 		explanation.reparent(parent, false)
 		parent.move_child(explanation, 1)
-	summary.vertical = not short or width < 725
+	# Reserve a second line for long slash chords and shared tones before
+	# the first beat. The board must keep the same origin for a whole loop.
+	summary.vertical = not short or width < (902 if lesson == Lesson.PROGRESSIONS else 725)
 	summary.add_theme_constant_override("separation", 2 if summary.vertical else 14)
 	identity.add_theme_font_size_override("font_size", 15 if view.x < STACK_TITLE_BELOW else (17 if narrow else 23))
-	explanation.add_theme_font_size_override("font_size", 13 if narrow else 15)
+	explanation.add_theme_font_size_override("font_size", 12 if compact_progression else (13 if narrow else 15))
 	screen.add_theme_constant_override("separation", 5 if narrow or short else 8)
 	for button in [in_order, together]:
 		button.custom_minimum_size = Vector2(64 if narrow else (82 if compact else 100), 44 if short or narrow else 50)
@@ -296,7 +315,11 @@ func _layout() -> void:
 	var overhead := 566 if narrow else (396 if short else 454)
 	if short and summary.vertical:
 		overhead += 16
-	board.set_single_bank_height(clampf(view.y - overhead, 270, 470 if view.y > view.x else 420))
+	if compact_progression:
+		overhead = 534
+	elif lesson == Lesson.PROGRESSIONS and view.x < 720:
+		overhead += 54 # Main navigation and sound occupy separate rows.
+	board.set_single_bank_height(clampf(view.y - overhead, 252 if compact_progression else 270, 470 if view.y > view.x else 420))
 	_update_identity()
 	_focus_board()
 
@@ -304,15 +327,22 @@ func _layout() -> void:
 func _lesson_labels(width: float) -> void:
 	var small := width < 560
 	for i in lesson_buttons.size():
-		var caption := "第 %d 課" % (i + 1) if small else "%02d   %s" % [i + 1, LESSON_NAMES[i]]
-		if width > 800:
+		var title: String = ["雙音", "轉位", "進行"][i]
+		var caption := title
+		if width >= 1130:
 			caption = "第 %d 課   %s" % [i + 1, LESSON_NAMES[i]]
+		elif width >= 930:
+			caption = "%02d  %s" % [i + 1, LESSON_NAMES[i]]
+		elif width >= 670:
+			caption = "%02d  %s" % [i + 1, title if i == 0 else LESSON_NAMES[i]]
+		elif width >= 365:
+			caption = "%d %s" % [i + 1, title]
 		lesson_buttons[i].text = caption
-		lesson_buttons[i].add_theme_font_size_override("font_size", 14 if width < 650 else 16)
+		lesson_buttons[i].add_theme_font_size_override("font_size", 13 if width < 440 else (14 if width < 770 else 16))
 		lesson_buttons[i].set_pressed_no_signal(lesson == i)
 	for i in stage_buttons.size():
 		var key := stage_buttons[i]
-		key.add_theme_font_size_override("font_size", 13 if width < 340 else (14 if width < 680 else 15))
+		key.add_theme_font_size_override("font_size", 12 if width < 290 else (13 if width < 340 else (14 if width < 680 else 15)))
 		if lesson == Lesson.INVERSIONS:
 			var symbol := _symbol(i)
 			key.accessibility_name = "%s %s" % [symbol, INVERSION_NAMES[i]]
@@ -325,11 +355,19 @@ func _lesson_labels(width: float) -> void:
 
 
 func select_lesson(value: int) -> void:
-	if lesson == value:
+	if lesson == value or value < 0 or value >= LESSON_NAMES.size():
 		return
+	_stop()
 	lesson = value
+	var practicing := value == Lesson.PROGRESSIONS
+	for control in [steps, third_keys, tone_strip, footer]:
+		control.visible = not practicing
+	progression.set_active(practicing)
+	if practicing:
+		progression.prepare(first_string)
 	if is_visible_in_tree():
 		_build_shape()
+		_layout()
 
 
 func _select_stage(value: int) -> void:
@@ -401,11 +439,15 @@ func _searching() -> bool:
 func _build_shape() -> void:
 	_stop()
 	_clear_tap()
+	for i in group_buttons.size():
+		group_buttons[i].set_pressed_no_signal(i + 1 == first_string)
+	if lesson == Lesson.PROGRESSIONS:
+		progression.prepare(first_string)
+		_show_progression()
+		return
 	var turning := lesson == Lesson.INVERSIONS
 	var pc := 2 if not turning and step == Step.TRANSFER else 0
 	names = Chords.note_names(kind, pc)
-	for i in group_buttons.size():
-		group_buttons[i].set_pressed_no_signal(i + 1 == first_string)
 	for i in quality_buttons.size():
 		if turning:
 			quality_buttons[i].text = ("C  大三和弦" if i == 0 else "Cm  小三和弦")
@@ -428,7 +470,28 @@ func _symbol(index: int) -> String:
 
 
 func _degree(voice: int) -> int:
+	if lesson == Lesson.PROGRESSIONS:
+		return (voice + int(progression.current().inversion)) % 3
 	return (voice + inversion) % 3 if lesson == Lesson.INVERSIONS else voice
+
+
+func _show_progression() -> void:
+	var chord := progression.current()
+	shape = chord.shape
+	names = chord.names
+	_clear_tap()
+	_display_shape()
+
+
+func _progression_chord() -> void:
+	if not is_visible_in_tree() or lesson != Lesson.PROGRESSIONS:
+		progression.stop()
+		return
+	sequence.stop()
+	tone_player.stop()
+	_show_progression()
+	if not _sound(shape):
+		progression.stop()
 
 
 func _show_inversion(index: int) -> void:
@@ -446,7 +509,7 @@ func _display_shape() -> void:
 			board.root = shape[i]
 	board.bass_position = shape[0] if lesson == Lesson.INVERSIONS else NONE
 	_focus_board()
-	_lesson_labels(size.x)
+	_lesson_labels(_usable_width())
 	_refresh()
 
 
@@ -454,8 +517,13 @@ func _focus_board() -> void:
 	if shape.is_empty():
 		return
 	var focus: Array = []
-	board.prefer_nut = lesson == Lesson.INVERSIONS
-	if lesson == Lesson.BUILD:
+	board.prefer_nut = lesson != Lesson.BUILD
+	if lesson == Lesson.PROGRESSIONS:
+		# Use the union of all grips so no fret moves during a chord change.
+		board.max_window_frets = 9
+		for chord in progression.chords():
+			focus.append_array(chord.shape)
+	elif lesson == Lesson.BUILD:
 		# Keep the same frets on all three steps, even on the open G.
 		board.max_window_frets = 9
 		focus = Chords.ascending_triad(0, 0, first_string) + Chords.ascending_triad(0, 2, first_string)
@@ -475,6 +543,13 @@ func _update_identity() -> void:
 	if names.is_empty():
 		return
 	var full := get_viewport_rect().size.x >= 620
+	if lesson == Lesson.PROGRESSIONS:
+		var chord := progression.current()
+		identity.text = chord.symbol
+		if _usable_width() >= 410:
+			identity.text += ("    " if full else "  ") + INVERSION_NAMES[chord.inversion]
+		_describe_progression()
+		return
 	if lesson == Lesson.INVERSIONS:
 		# A complete slash chord can be wider than the space beside the
 		# two play buttons. Keep the same line count across all three grips.
@@ -490,6 +565,9 @@ func _update_identity() -> void:
 
 func _refresh() -> void:
 	_update_identity()
+	if lesson == Lesson.PROGRESSIONS:
+		_draw_shape()
+		return
 	var info := ["根音", "大三度" if kind == 0 else "小三度", "五度"]
 	var turning := lesson == Lesson.INVERSIONS
 	reveal.visible = not turning and step == Step.TRANSFER
@@ -514,6 +592,39 @@ func _refresh() -> void:
 		tones[i].accessibility_name = "試聽 " + tone_names[i].text + "，" + locations[i].text
 	_draw_shape()
 	_update_audio_tip()
+
+
+func _describe_progression() -> void:
+	var phone := _usable_width() < 560
+	if tone_player.muted or tone_player.volume_percent <= 0.0:
+		progression.stop()
+		explanation.text = "已靜音，點上方「靜音」恢復試聽。" if tone_player.muted else "請調高上方音量再試聽。"
+		if phone:
+			explanation.text = "靜音中" if tone_player.muted else "音量為 0"
+		return
+	if not progression.preview.button_pressed:
+		explanation.text = ("" if phone else "從低到高    ") + "%s  ·  %s  ·  %s" % [names[_degree(0)], names[_degree(1)], names[_degree(2)]]
+		return
+	var target := progression.following()
+	if phone:
+		explanation.text = "下一個  " + target.symbol
+		return
+	var held := PackedStringArray()
+	var changed := ""
+	var largest := 0
+	for i in 3:
+		var here: Vector2i = shape[i]
+		var travel := absi(here.y - int(target.shape[i].y))
+		largest = maxi(largest, travel)
+		if travel == 0:
+			held.append("%d 弦 %s" % [here.x + 1, names[_degree(i)]])
+			if progression.current().fingers[i] != target.fingers[i]:
+				changed = "%d 弦 %s 同品換%s" % [here.x + 1, names[_degree(i)], FINGERS[target.fingers[i]]]
+	var movement := "最多移 %d 品" % largest if held.is_empty() else "、".join(held) + " 不動"
+	if not changed.is_empty():
+		movement = changed
+	var template := "下一個 %s（空心圈）   ·   %s" if _usable_width() >= 660 else "下一個 %s  ·  %s"
+	explanation.text = template % [target.symbol, movement]
 
 
 func _describe_inversion() -> void:
@@ -584,8 +695,30 @@ func _draw_shape() -> void:
 	board.note_labels.clear()
 	board.secondary_labels.clear()
 	board.finger_labels.clear()
+	board.moves.clear()
+	board.refinger.clear()
+	board.barres.clear()
 	var finger_ids: Array[int] = []
-	if fingers.visible and fingers.button_pressed:
+	var quality := kind
+	if lesson == Lesson.PROGRESSIONS:
+		var current := progression.current()
+		quality = current.kind
+		if progression.fingers.button_pressed:
+			finger_ids = current.fingers
+			for digit in range(1, 5):
+				var first := finger_ids.find(digit)
+				var last := finger_ids.rfind(digit)
+				if last > first:
+					board.barres[shape[first]] = shape[last]
+		if progression.preview.button_pressed:
+			var target := progression.following()
+			for i in 3:
+				var destination: Vector2i = target.shape[i]
+				board.moves[shape[i]] = destination
+				board.note_labels[destination] = target.names[(i + target.inversion) % 3]
+				if shape[i] == destination and current.fingers[i] != target.fingers[i]:
+					board.refinger.append(destination)
+	elif fingers.visible and fingers.button_pressed:
 		# Prepare the same left hand even before the fifth is sounded.
 		finger_ids = Fingering.fingers(shape if lesson == Lesson.INVERSIONS else Chords.ascending_triad(kind, 0, first_string))
 	for i in shape.size():
@@ -596,7 +729,7 @@ func _draw_shape() -> void:
 		board.markers[position] = {"text": "", "color": COLORS[degree]}
 		board.named_positions.append(position)
 		board.note_labels[position] = names[degree]
-		board.secondary_labels[position] = Chords.interval_label(kind, Theory.midi(board.root) % 12, Theory.midi(position))
+		board.secondary_labels[position] = Chords.interval_label(quality, Theory.midi(board.root) % 12, Theory.midi(position))
 		if i < finger_ids.size() and finger_ids[i] > 0:
 			board.finger_labels[position] = FINGERS[finger_ids[i]]
 	if audition != NONE and audition not in shape:
@@ -653,6 +786,7 @@ func update_audio_state() -> void:
 
 
 func _stop() -> void:
+	progression.stop()
 	sequence.stop()
 	_end_comparison()
 	tone_player.stop()
@@ -664,11 +798,14 @@ func _on_playback_ended() -> void:
 	board.queue_redraw()
 	if tone_player.muted or tone_player.volume_percent <= 0.0:
 		sequence.stop()
+		progression.stop()
 	if sequence.is_stopped():
 		_end_comparison()
 
 
 func _highlight_tones(points: Array) -> void:
+	if lesson == Lesson.PROGRESSIONS:
+		return
 	# A hidden tone can light up by name without giving away the fret.
 	for i in shape.size():
 		var active := points.has(shape[i])

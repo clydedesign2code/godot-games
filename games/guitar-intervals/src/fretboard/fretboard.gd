@@ -28,6 +28,9 @@ var sounding: Array[Vector2i] = []
 var named_positions: Array[Vector2i] = [] # Keep labels after the sound ends.
 var note_labels: Dictionary = {} # Primary label for each selected or revealed position.
 var finger_labels: Dictionary[Vector2i, String] = {}
+var moves: Dictionary[Vector2i, Vector2i] = {} # Same-string destinations of a chord change.
+var refinger: Array[Vector2i] = []
+var barres: Dictionary[Vector2i, Vector2i] = {} # First and last notes held by the same finger.
 var bass_position := Vector2i(-1, -1) # Optional bass badge, independent of the root.
 var secondary_labels: Dictionary = {} # Optional second line inside the same circle.
 var active_rows: Array[int] = [] # Strings in the displayed chord or exercise.
@@ -187,7 +190,8 @@ func _update_layout() -> void:
 ## Dots grow with the room each fret has, so labels stay readable on a taller board.
 func _dot_radius() -> float:
 	# An open-string dot and its ring have to fit the string-name column as well.
-	return clampf(minf(minf(_row_radius(), _column_width() * 0.47), (_nut_x() - 16.0) * 0.5), 14.0, 26.0)
+	var width := _column_width() * (0.47 if moves.is_empty() else 0.34)
+	return clampf(minf(minf(_row_radius(), width), (_nut_x() - 16.0) * 0.5), 14.0, 26.0)
 
 
 ## The dot size the board's height allows. Margins above and below the strings grow with it.
@@ -295,6 +299,12 @@ func _draw() -> void:
 	for bank in range(_bank_count()):
 		var first := first_fret + bank * columns
 		_draw_bank(first, mini(first + columns - 1, _last_fret()))
+	for first in barres:
+		var start := cell_center(first)
+		var end := cell_center(barres[first])
+		if start.x >= 0 and end.x >= 0:
+			draw_line(start, end, Color(INK, 0.30), _dot_radius() * 0.65, true)
+	_draw_moves()
 	_draw_notes()
 	_draw_note_badges()
 	_draw_position_feedback()
@@ -343,7 +353,40 @@ func _draw_bank(first: int, last: int) -> void:
 func _shows_dot(position: Vector2i) -> bool:
 	if named_positions.has(position) or position == (quiz_target if read_quiz else root):
 		return true
+	if not moves.is_empty() and moves.values().has(position):
+		return true
 	return markers.has(position) and (audition_all_rows or active_rows.is_empty() or active_rows.has(position.x))
+
+
+## A hollow target is a preview only. A tapped note takes precedence over it.
+func _draw_moves() -> void:
+	if moves.is_empty():
+		return
+	var radius := _dot_radius()
+	var small := maxf(10.0, radius * 0.68)
+	var ink := Color("c2d4c6")
+	for source in moves:
+		var target := moves[source]
+		if source == target or target in named_positions:
+			continue
+		var here := cell_center(source)
+		var there := cell_center(target)
+		if here.x < 0 or there.x < 0:
+			continue
+		var direction := signf(there.x - here.x)
+		var left := here + Vector2(direction * (radius + 4), 0)
+		var right := there - Vector2(direction * (small + 3), 0)
+		var length := (right.x - left.x) * direction
+		if length > 4:
+			var wing := minf(6, length * 0.65)
+			var base := right - Vector2(wing * direction, 0)
+			draw_line(left, right, ink, 1.8, true)
+			draw_polyline(PackedVector2Array([base + Vector2.UP * wing, right, base + Vector2.DOWN * wing]), ink, 2.0, true)
+		draw_circle(there, small, P.SCREEN)
+		draw_arc(there, small, 0, TAU, 48, ink, 1.6, true)
+		var label: String = note_labels.get(target, Theory.pitch_class_name(target))
+		var px := clampi(roundi(small * (1.0 if label.length() > 1 else 1.15)), 11, 16)
+		_text(there + Vector2(0, px * 0.35), label, ink, px, true)
 
 
 func _draw_notes() -> void:
@@ -417,6 +460,12 @@ func _draw_note_badges() -> void:
 	if named_positions.has(bass_position):
 		captions = finger_labels.duplicate()
 		captions[bass_position] = "低音" + (" · " + finger_labels[bass_position] if finger_labels.has(bass_position) else "")
+	if not moves.is_empty():
+		captions = finger_labels.duplicate()
+		for position in moves:
+			if moves[position] == position:
+				var hint := "換指" if position in refinger else "留"
+				captions[position] = hint + (" · " + finger_labels[position] if finger_labels.has(position) else "")
 	for position: Vector2i in captions:
 		var center := cell_center(position)
 		if center.x < 0:
@@ -434,6 +483,18 @@ func _draw_note_badges() -> void:
 				prefer_left = true
 		if prefer_left:
 			badge.position.x = center.x - gap - width
+		# Put finger labels on the free side of the solid note. Near either
+		# edge of a phone use the space beyond the arrow instead.
+		if moves.has(position) and moves[position] != position:
+			var target_x := cell_center(moves[position]).x
+			if target_x > center.x:
+				badge.position.x = center.x - gap - width
+				if badge.position.x < 1:
+					badge.position.x = target_x + gap
+			else:
+				badge.position.x = center.x + gap
+				if badge.end.x > size.x - 1:
+					badge.position.x = target_x - gap - width
 		# A tapped neighbouring fret can occupy the last free side on a narrow bank.
 		for other in named_positions:
 			if other != position and other.x == position.x and badge.grow(radius + 1).has_point(cell_center(other)):
