@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 	<head>
-	<base href="./builds/06d193cee727356f/">
+	<base href="./builds/f5340ce58983621f/">
+	<meta name="godot-runtime" content="../06d193cee727356f/index">
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<title>指板相對音程 · Fret Relations</title>
@@ -111,7 +112,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":9270304,"index.wasm":37695054},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":9270864,"index.wasm":37695054},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 
 
@@ -209,8 +210,23 @@ const GODOT_THREADS_ENABLED = false;
         const engine = new Engine(GODOT_CONFIG);
         function startGame(options) {
             const exe = GODOT_CONFIG.executable;
-            return Engine.load(exe, GODOT_CONFIG.fileSizes[exe + '.wasm'])
+            const runtime = document.querySelector('meta[name="godot-runtime"]')?.content || exe;
+            // In 4.6.2 a dropped connection after HTTP 200 rejects the reader
+            // inside getTrackedResponse, leaving the loading promise pending.
+            let onInterrupted;
+            const interrupted = new Promise((resolve, reject) => {
+                onInterrupted = ({ reason }) => {
+                    if (reason instanceof TypeError && /network|fetch|load failed/i.test(reason.message)) {
+                        reject(new Error('下載中斷，請確認網路後重試。'));
+                    }
+                };
+                window.addEventListener('unhandledrejection', onInterrupted);
+            });
+            const loading = Engine.load(runtime, GODOT_CONFIG.fileSizes[exe + '.wasm'])
                 .then(() => engine.startGame(options));
+            return Promise.race([loading, interrupted]).finally(() => {
+                window.removeEventListener('unhandledrejection', onInterrupted);
+            });
         }
         const missing = Engine.getMissingFeatures({
 		threads: GODOT_THREADS_ENABLED,
