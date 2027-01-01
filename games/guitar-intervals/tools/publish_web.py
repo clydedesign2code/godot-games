@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import textwrap
 import time
 from pathlib import Path
 from urllib.error import URLError
@@ -77,6 +78,7 @@ def landing_shell(shell):
     markers = ("<head>", engine, features, notice, start)
     if "<base " in shell or any(shell.count(tag) != 1 for tag in markers):
         raise ValueError("Unexpected Godot Web shell. Check the release paths and recovery UI.")
+    resume = (GAME / "tools/resume_download.js").read_text()
     # Construct the engine inside the loader, after its failure UI is available.
     # Godot 4.6.2's init() doesn't forward an HTTP failure from the WASM fetch.
     # Observe the same streaming response first so a 404 reaches the notice.
@@ -99,8 +101,10 @@ def landing_shell(shell):
                 };
                 window.addEventListener('unhandledrejection', onInterrupted);
             });
-            const loading = Engine.load(runtime, GODOT_CONFIG.fileSizes[exe + '.wasm'])
-                .then(() => engine.startGame(options));
+            const sizes = GODOT_CONFIG.fileSizes;
+            const loading = withResume(runtime + '.wasm', sizes[exe + '.wasm'],
+                () => Engine.load(runtime, sizes[exe + '.wasm'])).then(() =>
+                withResume(exe + '.pck', sizes[exe + '.pck'], () => engine.startGame(options)));
             return Promise.race([loading, interrupted]).finally(() => {
                 window.removeEventListener('unhandledrejection', onInterrupted);
             });
@@ -108,7 +112,7 @@ def landing_shell(shell):
         """
     return (shell.replace(engine, "")
             .replace(start, "startGame(")
-            .replace(features, guarded + features)
+            .replace(features, textwrap.indent(resume, "        ") + "\n        " + guarded + features)
             .replace(notice, notice + RETRY))
 
 

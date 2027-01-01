@@ -95,9 +95,11 @@ GODOT_BIN=/Applications/Godot.app/Contents/MacOS/Godot python3 games/guitar-inte
 
 Web 預設的 `export_files` 是手動列出的清單，因為匯出不會追 GDScript 的 `preload`。在 `src/` 新增腳本或場景時，要一併加進 `export_presets.cfg`；漏列時匯出不會報錯，但瀏覽器載入會失敗。`tools/build_web.sh` 會先比對 `src/` 與清單，漏列就停下來並指出檔案。發布前請在本機瀏覽器開一次匯出的版本，確認 console 沒有錯誤。
 
-若下載中斷或找不到 JS、PCK 或 WASM，可按「重新載入最新版」。網頁會確認最新版本後重新開啟並保留 `#guide`、`#inversions`、`#progressions` 或 `#lesson`。離線時會留在原頁，方便恢復網路後重試。已經快取的舊入口需要先重新開啟一次。
+初次開啟需要下載遊戲引擎和練習資料。下載到一半中斷時，網頁會從收到的最後一個位元組往後接，每個檔案最多續傳兩次。若無法接續或找不到檔案，可按「重新載入最新版」。網頁會確認最新版本後重新開啟並保留 `#guide`、`#inversions`、`#progressions` 或 `#lesson`。離線時會留在原頁，方便恢復網路後重試。
 
 發布時若 WASM、JS 和兩個音訊 worklet 內容都不變，入口會沿用同一引擎網址，以便瀏覽器重用快取。練習資料 PCK 仍指向新版。可在 `games/guitar-intervals/` 執行 `python3 -B -m unittest discover -s tests -p test_publish_web.py` 測試版本切換和舊入口保留，過程不會連線或發布。
+
+網頁載入測試可執行 `node --test tests/test_resume_download.mjs`。這組測試使用 Node.js 內建的 Fetch API，涵蓋正常回應、連續中斷、重試上限與拒收錯誤範圍。遊戲與發布流程都不依賴 Node.js。
 
 ## 查閱與練習
 

@@ -1,6 +1,6 @@
 # 2027-01-01　第三課，用轉位連接和弦
 
-[試玩第三課](https://clydedesign2code.github.io/godot-games/guitar-intervals/?v=f5340ce58983621f#progressions)　·　[教學步驟](../LEARNING_PATH.md)　·　[網頁發布紀錄](https://github.com/clydedesign2code/godot-games/commit/40bd8f11393f674dabc389001d1069359c4aba9d)
+[試玩第三課](https://clydedesign2code.github.io/godot-games/guitar-intervals/?v=0617f2676edf8da1#progressions)　·　[教學步驟](../LEARNING_PATH.md)　·　[網頁發布紀錄](https://github.com/clydedesign2code/godot-games/commit/802fa2486392ef555aa8543db2a4a0833259c2cb)
 
 ## 想解決的問題
 
@@ -41,6 +41,14 @@
 [第一版](https://github.com/clydedesign2code/godot-games/commit/85db0dc97844a7f89bfd472f46b3b1e4e442244b)在公開網頁曾因中途斷線停在進度條。新版只在啟動過程監聽 Godot 4.6.2 未傳回的網路讀取錯誤，讓使用者能手動重試。分別在本機中斷 WASM 和 PCK 回應，兩次均能按「重新載入最新版」回到第三課。
 
 發布時比對 WASM、載入程式與兩個音訊 worklet。四檔完全一致時沿用原本的引擎網址，讓瀏覽器有機會沿用快取。練習資料固定指向新版。以多輪模擬發布確認版本保留、升級與清除範圍，以 Chromium 確認新舊路徑、四個入口及和弦音高。
+
+### 斷線續傳
+
+在公開版的慢速連線上，手動重試會重新開始。現在 [網頁載入程式](../../tools/resume_download.js) 會在接收途中中斷時，從瀏覽器已解壓的資料長度要求剩餘部分。每個檔案最多嘗試接續兩次，只接收同一網址、HTTP 206、沒有額外壓縮且範圍與匯出總長度吻合的回應。若無法接續，保留原本的手動重試。
+
+- 從 GitHub Pages 取出位移 32768 至 40959 的資料，核對原始引擎內容一致。壓縮傳輸與原始檔大小有別，直接套用壓縮後的位移會接錯位置。
+- 以本機 HTTP 模擬壓縮回應中斷。iPad Air 11 吋模擬器的 Safari 分別從位移 25,165,824 和 7,408,895 位元組接續 WASM 和 PCK，兩次均自動進入第三課。
+- Chromium 驗證自動接續後仍可試聽正確的 C 大三和弦。故意把回應起點偏移一個位元組時，畫面顯示手動重試，點按後回到第三課。[載入測試](../../tests/test_resume_download.mjs) 另檢查重試上限與拒收錯誤資料。
 
 ## 後續驗證
 
