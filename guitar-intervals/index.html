@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 	<head>
-	<base href="./builds/f5340ce58983621f/">
+	<base href="./builds/0617f2676edf8da1/">
 	<meta name="godot-runtime" content="../06d193cee727356f/index">
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
@@ -203,7 +203,65 @@ const GODOT_THREADS_ENABLED = false;
 		initializing = false;
 	}
 
-	if (typeof Engine === 'undefined') {
+	        // Inline helper for Godot 4.6.2. The loader starts each fetch synchronously.
+        // Restore fetch before leaving that call, including on a synchronous exception.
+        function withResume(file, size, start) {
+            const direct = window.fetch;
+            try {
+                window.fetch = (...args) => {
+                    const response = direct(...args);
+                    return args[0] === file ? response.then(track) : response;
+                };
+                return start();
+            } finally {
+                window.fetch = direct;
+            }
+
+            function track(response) {
+                if (!response.ok || !response.body || !size) return response;
+                let reader = response.body.getReader();
+                let offset = 0;
+                let attempts = 0;
+                return new Response(new ReadableStream({
+                    async pull(controller) {
+                        for (;;) {
+                            let part;
+                            try {
+                                part = await reader.read();
+                                if (part.done && offset !== size) throw new TypeError('Network response ended early');
+                            } catch (error) {
+                                if (!offset || offset >= size || attempts >= 2) throw error;
+                                attempts++;
+                                // Fetch decodes gzip before yielding bytes. Only append
+                                // the exact missing range of this immutable, raw export.
+                                const tail = await direct(file, {
+                                    cache: 'no-store', headers: {Range: 'bytes=' + offset + '-'},
+                                });
+                                const range = 'bytes ' + offset + '-' + (size - 1) + '/' + size;
+                                if (tail.status !== 206 || tail.headers.get('Content-Range') !== range ||
+                                        tail.headers.get('Content-Encoding') || !tail.body) {
+                                    await tail.body?.cancel();
+                                    throw new TypeError('Network response did not match the export');
+                                }
+                                reader = tail.body.getReader();
+                                continue;
+                            }
+                            if (part.done) {
+                                controller.close();
+                            } else {
+                                offset += part.value.byteLength;
+                                if (offset > size) throw new TypeError('Network response exceeded export size');
+                                controller.enqueue(part.value);
+                            }
+                            return;
+                        }
+                    },
+                    cancel: () => reader.cancel(),
+                }), {headers: response.headers});
+            }
+        }
+
+        if (typeof Engine === 'undefined') {
             displayFailureNotice('無法載入指板程式（index.js）。');
             return;
         }
@@ -222,8 +280,10 @@ const GODOT_THREADS_ENABLED = false;
                 };
                 window.addEventListener('unhandledrejection', onInterrupted);
             });
-            const loading = Engine.load(runtime, GODOT_CONFIG.fileSizes[exe + '.wasm'])
-                .then(() => engine.startGame(options));
+            const sizes = GODOT_CONFIG.fileSizes;
+            const loading = withResume(runtime + '.wasm', sizes[exe + '.wasm'],
+                () => Engine.load(runtime, sizes[exe + '.wasm'])).then(() =>
+                withResume(exe + '.pck', sizes[exe + '.pck'], () => engine.startGame(options)));
             return Promise.race([loading, interrupted]).finally(() => {
                 window.removeEventListener('unhandledrejection', onInterrupted);
             });
