@@ -3,6 +3,7 @@ extends Node
 ## the actual fretboard and player. Only the active chord advances on a beat.
 
 signal chord_selected
+signal prepare_next
 signal hints_changed
 signal stop_requested
 
@@ -21,6 +22,7 @@ var bpm := 70
 var playing := false
 var beat := 0
 var _phase := 0.0
+var _last_tick := 0
 
 var key_controls := HBoxContainer.new()
 var key_down: Button
@@ -315,6 +317,9 @@ func _toggle() -> void:
 	loop.text = "停止"
 	_update_keys()
 	chord_selected.emit()
+	# Start the clock after the first chord has been synthesized and queued.
+	# The previous frame may have included a costly key or string change.
+	_last_tick = Time.get_ticks_usec()
 	set_process(playing)
 
 
@@ -334,10 +339,13 @@ func stop() -> void:
 	_update_keys()
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	# Preserve the fractional beat when changing tempo. Never play a burst
 	# of missed changes after returning to a backgrounded browser tab.
-	_phase += minf(delta, 0.4) * bpm / 60.0
+	var now := Time.get_ticks_usec()
+	var elapsed := (now - _last_tick) / 1000000.0
+	_last_tick = now
+	_phase += minf(elapsed, 0.4) * bpm / 60.0
 	if _phase < 1:
 		return
 	_phase -= 1
@@ -349,3 +357,7 @@ func _process(delta: float) -> void:
 	else:
 		chord_keys[index].pulse = beat
 		chord_keys[index].queue_redraw()
+		if beat == 2:
+			# Leave three beats to prepare an uncached voicing, well before
+			# the downbeat. The current chord keeps sounding meanwhile.
+			prepare_next.emit()

@@ -1,7 +1,9 @@
 """Build the guitar prototype and publish its static files to the project's Pages branch."""
 import argparse
+import filecmp
 import hashlib
 import http.client
+import re
 import shutil
 import subprocess
 import tempfile
@@ -17,6 +19,8 @@ BRANCH = "gh-pages"
 URL = "https://clydedesign2code.github.io/godot-games/guitar-intervals/"
 FILES = ("index.html", "index.js", "index.wasm", "index.pck", "index.png",
          "index.audio.worklet.js", "index.audio.position.worklet.js", "licenses.txt")
+# Godot also resolves both audio worklets relative to Engine.load's base path.
+RUNTIME_FILES = tuple(name for name in FILES if name.endswith((".js", ".wasm")))
 
 # Run only inside Godot's failure notice. Keep the original error visible while
 # offline and never retry in a loop. The page's <base> can point to a retired
@@ -83,14 +87,35 @@ def landing_shell(shell):
         const engine = new Engine(GODOT_CONFIG);
         function startGame(options) {
             const exe = GODOT_CONFIG.executable;
-            return Engine.load(exe, GODOT_CONFIG.fileSizes[exe + '.wasm'])
+            const runtime = document.querySelector('meta[name="godot-runtime"]')?.content || exe;
+            // In 4.6.2 a dropped connection after HTTP 200 rejects the reader
+            // inside getTrackedResponse, leaving the loading promise pending.
+            let onInterrupted;
+            const interrupted = new Promise((resolve, reject) => {
+                onInterrupted = ({ reason }) => {
+                    if (reason instanceof TypeError && /network|fetch|load failed/i.test(reason.message)) {
+                        reject(new Error('下載中斷，請確認網路後重試。'));
+                    }
+                };
+                window.addEventListener('unhandledrejection', onInterrupted);
+            });
+            const loading = Engine.load(runtime, GODOT_CONFIG.fileSizes[exe + '.wasm'])
                 .then(() => engine.startGame(options));
+            return Promise.race([loading, interrupted]).finally(() => {
+                window.removeEventListener('unhandledrejection', onInterrupted);
+            });
         }
         """
     return (shell.replace(engine, "")
             .replace(start, "startGame(")
             .replace(features, guarded + features)
             .replace(notice, notice + RETRY))
+
+
+def runtime_version(html, version):
+    """Older releases always loaded the engine from their own directory."""
+    match = re.search(r'<meta name="godot-runtime" content="\.\./([a-f0-9]{16})/index">', html)
+    return match.group(1) if match else version
 
 
 def deploy(build, checkout):
@@ -124,32 +149,48 @@ def deploy(build, checkout):
             git("fetch", "-q", "--depth=1", "origin", "refs/heads/" + BRANCH)
         git("merge", "--ff-only", "FETCH_HEAD")
 
-    site = checkout / "guitar-intervals"
-    marker = site / "build.txt"
-    if site.exists() and not marker.is_file():
-        raise RuntimeError("The Pages directory already has content from another publisher.")
-    previous = marker.read_text().strip() if marker.exists() else ""
-    if previous == version:
+    if not stage_release(build, checkout / "guitar-intervals", shell, version):
         return version
-    releases = site / "builds"
-    target = releases / version
-    target.mkdir(parents=True, exist_ok=True)
-    for name in FILES:
-        shutil.copyfile(build / name, target / name)
-    # A cached landing page can finish loading its own matching runtime and pack.
-    (site / "index.html").write_text(shell.replace(
-        "<head>", f'<head>\n\t<base href="./builds/{version}/">', 1))
-    marker.write_text(version + "\n")
-    for folder in releases.iterdir():
-        if folder.name not in {previous, version} and len(folder.name) == 16 and all(
-                ch in "0123456789abcdef" for ch in folder.name) and folder.is_dir():
-            shutil.rmtree(folder)
     (checkout / ".nojekyll").touch()
     git("add", "--", ".nojekyll", "guitar-intervals/")
     git("-c", "user.name=Fret Relations Web", "-c", "user.email=web@fret-relations.invalid",
         "commit", "-q", "-m", "Publish guitar prototype " + version)
     git("push", "origin", "HEAD:refs/heads/" + BRANCH)
     return version
+
+
+def stage_release(build, site, shell, version):
+    marker = site / "build.txt"
+    if site.exists() and not marker.is_file():
+        raise RuntimeError("The Pages directory already has content from another publisher.")
+    previous = marker.read_text().strip() if marker.exists() else ""
+    if previous == version:
+        return False
+    if previous and not re.fullmatch(r"[a-f0-9]{16}", previous):
+        raise ValueError("Invalid previous release marker")
+    releases = site / "builds"
+    target = releases / version
+    target.mkdir(parents=True, exist_ok=True)
+    for name in FILES:
+        shutil.copyfile(build / name, target / name)
+    # Keep one stable engine URL across lesson edits. Each export still works
+    # on its own and the pack always comes from the current <base>.
+    landing = site / "index.html"
+    old_runtime = runtime_version(landing.read_text(), previous) if landing.is_file() else previous
+    origin = releases / old_runtime
+    head = f'<head>\n\t<base href="./builds/{version}/">'
+    if old_runtime and all((origin / name).is_file() and
+                           filecmp.cmp(origin / name, target / name, shallow=False)
+                           for name in RUNTIME_FILES):
+        head += f'\n\t<meta name="godot-runtime" content="../{old_runtime}/index">'
+    landing.write_text(shell.replace("<head>", head, 1))
+    marker.write_text(version + "\n")
+    # Keep the last landing page's dependencies through an engine upgrade too.
+    for folder in releases.iterdir():
+        if (folder.name not in {previous, version, old_runtime}
+                and re.fullmatch(r"[a-f0-9]{16}", folder.name) and folder.is_dir()):
+            shutil.rmtree(folder)
+    return True
 
 
 def verify_live(build, version):
@@ -170,7 +211,8 @@ def verify_live(build, version):
             with urlopen(URL + base + "index.pck", timeout=30) as response:
                 if hashlib.sha256(response.read()).digest() != pack_hash:
                     raise ValueError("the deployed Godot pack differs from the export")
-            request = Request(URL + base + "index.wasm", headers={"Range": "bytes=0-3"})
+            runtime = runtime_version(html.decode(), version)
+            request = Request(URL + f"builds/{runtime}/index.wasm", headers={"Range": "bytes=0-3"})
             with urlopen(request, timeout=15) as response:
                 if response.headers.get_content_type() != "application/wasm" or response.read(4) != b"\x00asm":
                     raise ValueError("the server did not return the WebAssembly runtime")

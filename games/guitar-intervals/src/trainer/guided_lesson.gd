@@ -85,6 +85,7 @@ func _ready() -> void:
 	add_child(progression)
 	progression.setup(intro, settings, screen, self, _key, _accent)
 	progression.chord_selected.connect(_progression_chord)
+	progression.prepare_next.connect(_prepare_next_chord)
 	progression.hints_changed.connect(_refresh)
 	progression.stop_requested.connect(_stop)
 	tone_player.playback_ended.connect(_on_playback_ended)
@@ -494,6 +495,10 @@ func _progression_chord() -> void:
 		progression.stop()
 
 
+func _prepare_next_chord() -> void:
+	tone_player.stream_for(_pitches(progression.following().shape))
+
+
 func _show_inversion(index: int) -> void:
 	inversion = index
 	shape = cycle[index]
@@ -815,11 +820,15 @@ func _highlight_tones(points: Array) -> void:
 			style.set_border_width_all(2 if active else 1)
 
 
-func _sound(points: Array) -> bool:
+func _pitches(points: Array) -> Array[int]:
 	var pitches: Array[int] = []
 	for point: Vector2i in points:
 		pitches.append(Theory.midi(point))
-	if not tone_player.play_notes(pitches):
+	return pitches
+
+
+func _sound(points: Array) -> bool:
+	if not tone_player.play_notes(_pitches(points)):
 		return false
 	_highlight_tones(points)
 	board.sounding.clear()

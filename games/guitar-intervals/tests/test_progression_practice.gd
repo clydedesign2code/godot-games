@@ -195,10 +195,15 @@ func play_checks() -> void:
 	for i in 7:
 		await tap(practice.faster)
 	expect(practice.bpm == 140 and practice.faster.disabled, "Limit the tempo")
+	# Simulate a first play with no pre-existing chords in the PCM cache.
+	app.tone_player._streams.clear()
+	app.tone_player._tones.clear()
+	var before := pitches.size()
 	await tap(practice.loop)
 	expect(practice.playing and practice.beat == 1 and pitches.back() == CYCLE[0], "Loop starts at selected chord")
 	await create_timer(0.9).timeout
 	expect(practice.index == 0 and practice.beat in [3,4], "Keep chord through four beats")
+	expect(app.tone_player._streams.has(str(CYCLE[1])) and pitches.size() == before + 1, "Prepare the next stream silently before the downbeat")
 	await picture("loop")
 	await create_timer(0.91).timeout
 	expect(practice.index == 1 and pitches.back() == CYCLE[1], "Advance on next downbeat")

@@ -1,6 +1,6 @@
 # 2027-01-01　第三課，用轉位連接和弦
 
-[試玩第三課](https://clydedesign2code.github.io/godot-games/guitar-intervals/?v=06d193cee727356f#progressions)　·　[教學步驟](../LEARNING_PATH.md)　·　[網頁發布紀錄](https://github.com/clydedesign2code/godot-games/commit/85db0dc97844a7f89bfd472f46b3b1e4e442244b)
+[試玩第三課](https://clydedesign2code.github.io/godot-games/guitar-intervals/?v=f5340ce58983621f#progressions)　·　[教學步驟](../LEARNING_PATH.md)　·　[網頁發布紀錄](https://github.com/clydedesign2code/godot-games/commit/40bd8f11393f674dabc389001d1069359c4aba9d)
 
 ## 想解決的問題
 
@@ -31,6 +31,16 @@
 - [互動測試](../../tests/test_progression_practice.gd) 以實際控制項和指板座標驗證播放、轉位、預告、橫按、換弦與移調、計時器、靜音、停止、背景通知、課程往返和畫面穩定性。另以降 D 大調在 61 種視窗寬度檢查分割畫面的換行和控制項邊界。
 - Chromium 觸控與 Web Audio 頻譜驗證 C（60、64、67）、F/C（60、65、69）、G/B（59、62、67）、Am/C（60、64、69）。手動和自動換和弦的音高一致。首頁、前兩課與新入口都能載入。
 - iPad Air 11 吋模擬器 Safari 直立試按，核對指法、換組、移調和每四拍換按。橫向與分割寬度以瀏覽器與 Godot 視窗測試。圖為本機匯出網頁的 820 × 1048 觸控截圖。
+
+## 同日追加測試與修正
+
+第一次循環時，即時合成 F/C 和 G/B 會讓換和弦的第一拍晚約 80 毫秒。現在以第一個和弦送進播放器的時間起算，在第二拍預先合成下一個和弦，下一小節才發聲。變速保留拍內進度。清空音色快取的測試也確認預備期間沒有額外發聲。
+
+本機在 40、70、120、140 BPM 連續測了 31 次和弦播放。這輪各次播放指令相對第一拍的累積偏差最大為 8 毫秒。此數值不含瀏覽器與音訊硬體延遲。17 組 Godot 回歸測試全數通過。
+
+[第一版](https://github.com/clydedesign2code/godot-games/commit/85db0dc97844a7f89bfd472f46b3b1e4e442244b)在公開網頁曾因中途斷線停在進度條。新版只在啟動過程監聽 Godot 4.6.2 未傳回的網路讀取錯誤，讓使用者能手動重試。分別在本機中斷 WASM 和 PCK 回應，兩次均能按「重新載入最新版」回到第三課。
+
+發布時比對 WASM、載入程式與兩個音訊 worklet。四檔完全一致時沿用原本的引擎網址，讓瀏覽器有機會沿用快取。練習資料固定指向新版。以多輪模擬發布確認版本保留、升級與清除範圍，以 Chromium 確認新舊路徑、四個入口及和弦音高。
 
 ## 後續驗證
 
